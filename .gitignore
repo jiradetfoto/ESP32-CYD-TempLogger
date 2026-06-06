@@ -11,3 +11,10 @@ __pycache__/
 
 # Ignore Data files (since they change often)
 /data/*.csv
+
+# Ignore local SQLite databases
+*.db
+python/sensor_log.db
+
+# Ignore local secret configurations
+python/config.json

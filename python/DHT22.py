@@ -11,6 +11,8 @@ import sys
 import sqlite3
 from flask import Flask, render_template, jsonify
 import logging
+import requests
+import json
 
 # --- ฟังก์ชันจัดการ Path สำหรับ PyInstaller ---
 def get_base_path():
@@ -24,6 +26,49 @@ script_dir = get_base_path()
 BAUD_RATE = 9600
 DB_FILENAME = os.path.join(script_dir, 'sensor_log.db')
 ICON_FILE = os.path.join(script_dir, 'icons8.ico') # ชื่อไฟล์ไอคอน
+
+# --- Blynk Configuration ---
+CONFIG_FILE = os.path.join(script_dir, 'config.json')
+
+BLYNK_TEMPLATE_NAME = "Temp Logger"
+BLYNK_AUTH_TOKEN = ""
+BLYNK_SERVER = "blynk.cloud"
+BLYNK_UPDATE_INTERVAL = 15
+last_blynk_update = 0
+blynk_lock = threading.Lock()
+
+def load_config():
+    global BLYNK_TEMPLATE_NAME, BLYNK_AUTH_TOKEN, BLYNK_SERVER, BLYNK_UPDATE_INTERVAL
+    if not os.path.exists(CONFIG_FILE):
+        default_config = {
+            "BLYNK_TEMPLATE_NAME": BLYNK_TEMPLATE_NAME,
+            "BLYNK_AUTH_TOKEN": BLYNK_AUTH_TOKEN,
+            "BLYNK_SERVER": BLYNK_SERVER,
+            "BLYNK_UPDATE_INTERVAL": BLYNK_UPDATE_INTERVAL
+        }
+        try:
+            with open(CONFIG_FILE, 'w', encoding='utf-8') as f:
+                json.dump(default_config, f, indent=2)
+            print(f"[{datetime.datetime.now().strftime('%H:%M:%S')}] ⚙️ Created new config.json. Please fill in BLYNK_AUTH_TOKEN to enable Blynk.")
+        except Exception as e:
+            print(f"⚠️ Failed to create config.json: {e}")
+        return
+
+    try:
+        with open(CONFIG_FILE, 'r', encoding='utf-8') as f:
+            config = json.load(f)
+            BLYNK_TEMPLATE_NAME = config.get("BLYNK_TEMPLATE_NAME", BLYNK_TEMPLATE_NAME)
+            BLYNK_AUTH_TOKEN = config.get("BLYNK_AUTH_TOKEN", BLYNK_AUTH_TOKEN)
+            BLYNK_SERVER = config.get("BLYNK_SERVER", BLYNK_SERVER)
+            BLYNK_UPDATE_INTERVAL = config.get("BLYNK_UPDATE_INTERVAL", BLYNK_UPDATE_INTERVAL)
+            if BLYNK_AUTH_TOKEN:
+                print(f"[{datetime.datetime.now().strftime('%H:%M:%S')}] ⚙️ Loaded Blynk Auth Token from config.json")
+            else:
+                print(f"[{datetime.datetime.now().strftime('%H:%M:%S')}] ⚙️ Blynk is disabled (BLYNK_AUTH_TOKEN is empty in config.json)")
+    except Exception as e:
+        print(f"⚠️ Failed to load config.json, using defaults: {e}")
+
+load_config()
 
 stop_event = threading.Event()
 
@@ -155,6 +200,37 @@ def insert_to_db(timestamp, temperature, humidity):
     except sqlite3.Error as e:
         print(f"ERROR: Database write failed. {e}")
 
+def send_to_blynk(temp, humidity):
+    global last_blynk_update
+    current_time = time.time()
+    
+    # หากไม่มีการกำหนด Auth Token ให้ข้ามการทำงานไปเลย
+    if not BLYNK_AUTH_TOKEN:
+        return
+        
+    # เช็ค Cooldown ป้องกัน Flood Limit
+    with blynk_lock:
+        if current_time - last_blynk_update < BLYNK_UPDATE_INTERVAL:
+            return
+        last_blynk_update = current_time
+
+    # API Endpoint สำหรับอัปเดตค่า V1 (Temperature) และ V2 (Humidity) แบบพร้อมกัน
+    url = f"https://{BLYNK_SERVER}/external/api/batch/update?token={BLYNK_AUTH_TOKEN}&V1={temp:.2f}&V2={humidity:.2f}"
+    
+    def worker():
+        try:
+            resp = requests.get(url, timeout=5)
+            if resp.status_code == 200:
+                print(f"[{datetime.datetime.now().strftime('%H:%M:%S')}] ☁️ Blynk Upload Success: T={temp:.2f}°C, H={humidity:.2f}%")
+            else:
+                print(f"[{datetime.datetime.now().strftime('%H:%M:%S')}] ⚠️ Blynk Upload Failed: {resp.status_code} - {resp.text}")
+        except Exception as e:
+            print(f"[{datetime.datetime.now().strftime('%H:%M:%S')}] ❌ Blynk Connection Error: {e}")
+
+    # รันใน Thread เบื้องหลังเพื่อไม่ให้บล็อกซีเรียลลูปหลัก
+    t = threading.Thread(target=worker, daemon=True)
+    t.start()
+
 def average_and_save_worker():
     while not stop_event.is_set():
         # คำนวณเวลาวินาทีที่เหลือจนกว่าจะถึง "ต้นชั่วโมง" ถัดไป (เช่น 10:00:00)
@@ -219,6 +295,9 @@ def sensor_logic():
                             parts = line.split(',')
                             t_val = float(parts[0].split(':')[1])
                             h_val = float(parts[1].split(':')[1])
+                            
+                            # ส่งขึ้น Blynk Cloud ในรูปแบบเบื้องหลัง
+                            send_to_blynk(t_val, h_val)
                             
                             with buffer_lock:
                                 data_buffer.append((t_val, h_val))

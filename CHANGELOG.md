@@ -2,7 +2,33 @@
 
 All notable changes to this project will be documented in this file.
 
+## [3.0.0] - 2026-06-06
+### Added (สิ่งที่เพิ่มเข้ามา)
+- **Blynk IoT Cloud Integration:** The PC now acts as an IoT Gateway, sending real-time temperature and humidity data to the Blynk Cloud via HTTP REST API every 15 seconds.
+  - *เพิ่มระบบส่งข้อมูลอุณหภูมิและความชื้นแบบ Real-time ขึ้น Blynk IoT Cloud ผ่าน HTTP REST API ทุกๆ 15 วินาที*
+- **External Configuration File (`config.json`):** Blynk credentials (Auth Token, Server, Update Interval) are now loaded from a separate `config.json` file instead of being hardcoded in the source code.
+  - *แยกข้อมูลรหัสลับ Blynk ออกจากซอร์สโค้ด ไปเก็บไว้ในไฟล์ `config.json` ที่แยกต่างหาก*
+- **Auto-Generated Config:** On first run, if `config.json` does not exist, the program will automatically create one with empty default values and display a setup guide message.
+  - *เมื่อรันครั้งแรก หากไม่มีไฟล์ config.json ระบบจะสร้างขึ้นมาให้อัตโนมัติพร้อมแสดงคำแนะนำ*
+- **Graceful Blynk Fallback:** If no Blynk Auth Token is provided, the Blynk feature is silently disabled. SQLite logging and the local Web Dashboard continue to work normally without any errors.
+  - *หากไม่มี Token ระบบจะปิด Blynk อัตโนมัติโดยไม่มี Error ส่วน SQLite และ Web Dashboard ยังทำงานได้ปกติ*
+- **Example Config File (`config.json.example`):** Included as a reference for new users to quickly set up their own Blynk connection.
+  - *มีไฟล์ตัวอย่างให้ผู้ใช้ใหม่สามารถก๊อปปี้ไปตั้งค่าใช้งานได้ทันที*
+
+### Changed (สิ่งที่เปลี่ยนแปลง)
+- **Dependency Update:** Added `requests` library for HTTP API communication with Blynk Cloud.
+  - *เพิ่มไลบรารี `requests` สำหรับการสื่อสาร HTTP API กับ Blynk Cloud*
+- **README & Documentation:** Completely rewritten to v3.0 with bilingual (Thai/English) content, system architecture diagram, and comprehensive setup guide for Blynk IoT.
+  - *เขียน README ใหม่ทั้งหมดเป็นเวอร์ชัน 3.0 พร้อมเนื้อหา 2 ภาษา (ไทย/อังกฤษ) และคู่มือการตั้งค่า Blynk IoT*
+
+### Security (ความปลอดภัย)
+- **`.gitignore` Updated:** Added rules to prevent accidental upload of `config.json` (containing secrets) and `sensor_log.db` (local database) to Git repositories.
+  - *อัปเดต `.gitignore` เพื่อป้องกันการอัปโหลดไฟล์ config.json (ที่มีรหัสลับ) และ sensor_log.db (ฐานข้อมูลส่วนตัว) ขึ้น Git*
+
+---
+
 ## [2.0.0] - 2026-05-02
+
 ### Added (สิ่งที่เพิ่มเข้ามา)
 - **Web Dashboard:** Integrated a Flask-based web server to serve a modern environment dashboard using Tailwind CSS and Chart.js.
   - *เพิ่มระบบ Web Dashboard สำหรับดูกราฟและข้อมูลแบบ Real-time ผ่านเบราว์เซอร์*

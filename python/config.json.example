@@ -1,0 +1,6 @@
+{
+  "BLYNK_TEMPLATE_NAME": "Temp Logger",
+  "BLYNK_AUTH_TOKEN": "",
+  "BLYNK_SERVER": "blynk.cloud",
+  "BLYNK_UPDATE_INTERVAL": 15
+}
