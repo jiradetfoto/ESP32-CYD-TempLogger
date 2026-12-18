@@ -1,20 +1,35 @@
-# Ignore compiled Arduino files
+# Local Wi-Fi credentials for ESP32 firmware (copy from wifi_config.h.example)
+firmware/esp32_cyd_logging/wifi_config.h
+
+# Compiled microcontroller binaries
 *.hex
 *.elf
 *.bin
 *.o
 *.d
 
-# Ignore Python specific files
-*.pyc
-__pycache__/
+# Rust build artifacts
+dht22-logger/target/
 
-# Ignore Data files (since they change often)
-/data/*.csv
+# Android / Gradle build & local artifacts
+android_app/.gradle/
+android_app/.kotlin/
+android_app/build/
+android_app/app/build/
+android_app/.idea/
+android_app/local.properties
+*.iml
+*.apk
+*.aab
 
-# Ignore local SQLite databases
+# Runtime & production files (kept in E:\Games\DataLogger)
 *.db
-python/sensor_log.db
+*.log
+*.log.*
+display_config.json
+*.exe
+*.zip
 
-# Ignore local secret configurations
-python/config.json
+# OS files
+.DS_Store
+Thumbs.db

@@ -1,0 +1,1735 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Temperature Dashboard</title>
+    <!-- Tailwind CSS (CDN) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js (CDN) -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .glass-panel {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        /* Custom scrollbar for dark mode */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #111827; }
+        ::-webkit-scrollbar-thumb { background: #374151; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #4B5563; }
+    </style>
+</head>
+<body class="bg-gray-900 text-white min-h-screen p-4 md:p-8 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-gray-800 via-gray-900 to-black">
+    <div class="max-w-6xl mx-auto space-y-6 animate-fade-in">
+        
+        <!-- Header Section -->
+        <header class="glass-panel p-6 rounded-2xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+            <div>
+                <h1 class="text-3xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-emerald-400">แดชบอร์ดสภาพแวดล้อม</h1>
+                <p class="text-gray-400 mt-1">ติดตามอุณหภูมิและความชื้นแบบเรียลไทม์</p>
+            </div>
+            <div class="text-left md:text-right bg-gray-800/50 px-4 py-2 rounded-xl border border-gray-700/50">
+                <div class="text-xs text-gray-400 uppercase tracking-wider font-semibold mb-1">สถานะระบบ</div>
+                <div id="status-badge" class="flex items-center space-x-2 text-emerald-400 font-medium">
+                    <span class="relative flex h-3 w-3">
+                      <span id="status-ping" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                      <span id="status-dot" class="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
+                    </span>
+                    <span id="status-text">กำลังบันทึกข้อมูล</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main 2-Tab Navigation -->
+        <nav class="flex items-center gap-2 border-b border-gray-800 pb-2">
+            <button id="tab-overview" onclick="switchMainTab('overview')"
+                class="px-4 py-2 rounded-xl text-sm font-semibold bg-sky-600 text-white shadow transition-all flex items-center gap-2">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"></path></svg>
+                ภาพรวม &amp; กราฟ
+            </button>
+            <button id="tab-board" onclick="switchMainTab('board')"
+                class="px-4 py-2 rounded-xl text-sm font-semibold bg-gray-800/70 text-gray-300 hover:bg-gray-800 border border-gray-700/60 transition-all flex items-center gap-2">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg>
+                ตั้งค่าจอ &amp; คลังภาพ
+                <span id="tab-board-dot" class="w-2 h-2 rounded-full bg-gray-500"></span>
+            </button>
+        </nav>
+
+        <!-- TAB 1: Overview & History Chart -->
+        <div id="panel-overview" class="space-y-6">
+
+        <!-- Current Stats Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="glass-panel p-6 rounded-2xl flex flex-col justify-center relative overflow-hidden group">
+                <div class="absolute -right-6 -top-6 w-32 h-32 bg-blue-500/10 rounded-full blur-2xl group-hover:bg-blue-500/20 transition-all duration-500"></div>
+                <div class="text-gray-400 font-medium mb-1 flex items-center gap-2">
+                    <svg class="w-5 h-5 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
+                    อุณหภูมิปัจจุบัน (เฉลี่ย 10 นาที)
+                </div>
+                <div class="flex items-baseline gap-3">
+                    <div class="text-5xl font-bold text-white drop-shadow-md" id="current-temp">-- <span class="text-2xl text-blue-400">°C</span></div>
+                    <span id="feels-like-badge" class="hidden px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30"></span>
+                </div>
+                <div class="text-xs text-gray-500 mt-2" id="temp-time">รอข้อมูล...</div>
+            </div>
+            
+            <div class="glass-panel p-6 rounded-2xl flex flex-col justify-center relative overflow-hidden group">
+                <div class="absolute -right-6 -top-6 w-32 h-32 bg-emerald-500/10 rounded-full blur-2xl group-hover:bg-emerald-500/20 transition-all duration-500"></div>
+                <div class="text-gray-400 font-medium mb-1 flex items-center gap-2">
+                    <svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z"></path></svg>
+                    ความชื้นปัจจุบัน (เฉลี่ย 10 นาที)
+                </div>
+                <div class="text-5xl font-bold text-white drop-shadow-md" id="current-humid">-- <span class="text-2xl text-emerald-400">%</span></div>
+                <div class="text-xs text-gray-500 mt-2" id="humid-time">รอข้อมูล...</div>
+            </div>
+        </div>
+
+        <!-- Statistics Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <!-- Today Stats -->
+            <div class="glass-panel p-5 rounded-2xl">
+                <h3 class="text-sm text-gray-400 font-semibold uppercase tracking-wider mb-3">สถิติสูงสุด/ต่ำสุดของวันนี้</h3>
+                <div class="flex justify-between items-center mb-2">
+                    <span class="text-gray-300">อุณหภูมิสูงสุด:</span>
+                    <span class="text-blue-400 font-bold" id="stat-today-max-temp">--°C</span>
+                </div>
+                <div class="text-xs text-gray-500 text-right mb-3" id="stat-today-max-time">--:--</div>
+                
+                <div class="flex justify-between items-center mb-2">
+                    <span class="text-gray-300">อุณหภูมิต่ำสุด:</span>
+                    <span class="text-blue-400 font-bold" id="stat-today-min-temp">--°C</span>
+                </div>
+                <div class="text-xs text-gray-500 text-right" id="stat-today-min-time">--:--</div>
+            </div>
+
+            <!-- Month Stats -->
+            <div class="glass-panel p-5 rounded-2xl">
+                <h3 class="text-sm text-gray-400 font-semibold uppercase tracking-wider mb-3">สถิติเดือนนี้</h3>
+                <div class="flex justify-between items-center mb-2">
+                    <span class="text-gray-300">อุณหภูมิสูงสุด:</span>
+                    <span class="text-emerald-400 font-bold" id="stat-month-max-temp">--°C</span>
+                </div>
+                <div class="text-xs text-gray-500 text-right mb-3" id="stat-month-max-time">--:--</div>
+                
+                <div class="flex justify-between items-center mb-2">
+                    <span class="text-gray-300">อุณหภูมิต่ำสุด:</span>
+                    <span class="text-emerald-400 font-bold" id="stat-month-min-temp">--°C</span>
+                </div>
+                <div class="text-xs text-gray-500 text-right" id="stat-month-min-time">--:--</div>
+            </div>
+
+            <!-- All Time Stats -->
+            <div class="glass-panel p-5 rounded-2xl border-indigo-500/30">
+                <h3 class="text-sm text-indigo-400 font-semibold uppercase tracking-wider mb-3">สถิติทั้งหมด</h3>
+                <div class="flex justify-between items-center mb-2">
+                    <span class="text-gray-300">สูงสุด:</span>
+                    <span class="text-indigo-400 font-bold" id="stat-all-max-temp">--°C</span>
+                </div>
+                <div class="text-xs text-gray-500 text-right mb-3" id="stat-all-max-time">--:--</div>
+                
+                <div class="flex justify-between items-center mb-2">
+                    <span class="text-gray-300">ต่ำสุด:</span>
+                    <span class="text-indigo-400 font-bold" id="stat-all-min-temp">--°C</span>
+                </div>
+                <div class="text-xs text-gray-500 text-right" id="stat-all-min-time">--:--</div>
+            </div>
+        </div>
+
+        <!-- Chart Section -->
+        <div class="glass-panel p-6 rounded-2xl">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+                <h2 id="chart-title" class="text-xl font-semibold flex items-center gap-2">
+                    <svg class="w-5 h-5 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"></path></svg>
+                    <span>ข้อมูลย้อนหลัง (24 ชั่วโมงล่าสุด · รายชั่วโมง)</span>
+                </h2>
+                <div class="flex flex-wrap items-center gap-2">
+                    <div class="inline-flex rounded-xl bg-gray-800/80 p-1 border border-gray-700/60">
+                        <button onclick="setChartRange('24h')" data-chart-range="24h" class="px-3 py-1 rounded-lg text-xs font-medium bg-indigo-600 text-white">24 ชม.</button>
+                        <button onclick="setChartRange('7d')" data-chart-range="7d" class="px-3 py-1 rounded-lg text-xs font-medium text-gray-300 hover:text-white">7 วัน</button>
+                        <button onclick="setChartRange('30d')" data-chart-range="30d" class="px-3 py-1 rounded-lg text-xs font-medium text-gray-300 hover:text-white">30 วัน</button>
+                    </div>
+                    <button onclick="exportCurrentCsv()" class="px-3 py-1.5 bg-emerald-600/20 hover:bg-emerald-600/35 text-emerald-300 border border-emerald-500/30 rounded-lg text-xs font-medium transition-colors" title="ส่งออกไฟล์ CSV">
+                        Export CSV
+                    </button>
+                    <button onclick="fetchData(); fetchCurrent(); fetchStats(); fetchDisplayState();" class="p-2 bg-gray-800 hover:bg-gray-700 rounded-lg transition-colors border border-gray-700/50" title="รีเฟรชข้อมูล">
+                        <svg class="w-4 h-4 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Chart Container -->
+            <div class="relative h-[450px] w-full">
+                <canvas id="envChart"></canvas>
+            </div>
+        </div>
+
+        </div> <!-- END panel-overview -->
+
+        <!-- TAB 2: Board Control & Media Library -->
+        <div id="panel-board" class="space-y-6 hidden">
+
+        <!-- ESP32 Display Control Card -->
+        <div class="glass-panel p-6 rounded-2xl space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                    <svg class="w-5 h-5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg>
+                    <h2 class="text-lg font-semibold text-white">ควบคุมหน้าจอ ESP32 (TFT 2.8")</h2>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 text-xs">
+                    <span id="display-conn-badge" class="px-2.5 py-1 rounded-full bg-gray-800 text-gray-400 border border-gray-700">กำลังตรวจสอบ...</span>
+                    <span id="display-mode-badge" class="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">--</span>
+                    <span id="offline-sync-badge" class="hidden px-2.5 py-1 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30"></span>
+                </div>
+            </div>
+
+            <!-- Board Hardware Health Strip -->
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+                <span id="health-rssi-badge" class="px-2.5 py-1 rounded-lg bg-gray-800/70 text-gray-400 border border-gray-700/60">WiFi: --</span>
+                <span id="health-sd-badge" class="px-2.5 py-1 rounded-lg bg-gray-800/70 text-gray-400 border border-gray-700/60">SD Card: --</span>
+                <span id="health-queue-badge" class="px-2.5 py-1 rounded-lg bg-gray-800/70 text-gray-400 border border-gray-700/60">คิวค้างคืน: --</span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
+                <!-- Brightness Slider -->
+                <div class="bg-gray-800/40 p-4 rounded-xl border border-gray-700/50">
+                    <div class="flex justify-between items-center mb-2">
+                        <label for="brightness-slider" class="text-sm text-gray-300 font-medium">ความสว่างหน้าจอ</label>
+                        <span id="brightness-value" class="text-sm font-bold text-amber-400">80%</span>
+                    </div>
+                    <input id="brightness-slider" type="range" min="1" max="100" value="80"
+                        class="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-amber-400">
+                    <div class="flex justify-between text-[11px] text-gray-500 mt-1">
+                        <span>1% (ต่ำสุด)</span>
+                        <span>50%</span>
+                        <span>100% (สว่างสุด)</span>
+                    </div>
+                </div>
+
+                <!-- Display Mode Buttons -->
+                <div class="grid grid-cols-3 gap-3">
+                    <button id="btn-disp-on" onclick="setDisplayMode('on')"
+                        class="px-3 py-3 rounded-xl text-sm font-medium border border-gray-700 bg-gray-800/60 hover:bg-emerald-600/30 hover:border-emerald-400 transition-all text-center">
+                        เปิดจอ (ON)
+                    </button>
+                    <button id="btn-disp-bl-off" onclick="setDisplayMode('backlight_off')"
+                        class="px-3 py-3 rounded-xl text-sm font-medium border border-gray-700 bg-gray-800/60 hover:bg-amber-600/30 hover:border-amber-400 transition-all text-center">
+                        ปิดแค่ไฟ
+                    </button>
+                    <button id="btn-disp-sleep" onclick="setDisplayMode('sleep')"
+                        class="px-3 py-3 rounded-xl text-sm font-medium border border-gray-700 bg-gray-800/60 hover:bg-rose-600/30 hover:border-rose-400 transition-all text-center">
+                        ดับจอเลย
+                    </button>
+                </div>
+            </div>
+
+            <!-- Auto Sleep / Wake Schedule (On-board ESP32) -->
+            <div class="bg-gray-800/40 p-4 rounded-xl border border-gray-700/50 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-3 text-xs text-gray-300">
+                    <label class="inline-flex items-center gap-2 cursor-pointer font-medium text-white">
+                        <input id="input-sched-enabled" type="checkbox" class="rounded bg-gray-900 border-gray-600 text-rose-500 focus:ring-0">
+                        <span>ตั้งเวลาดับจออัตโนมัติ (บอร์ดคุมเองแม้ปิดคอม)</span>
+                    </label>
+                    <div class="flex items-center gap-2">
+                        <span class="text-gray-400">ดับจอ (Sleep):</span>
+                        <input id="input-sleep-time" type="time" value="00:00"
+                            class="px-2.5 py-1 rounded-lg bg-gray-900 border border-gray-700 text-white text-xs">
+                        <span class="text-gray-400">เปิดจอ:</span>
+                        <input id="input-wake-time" type="time" value="09:00"
+                            class="px-2.5 py-1 rounded-lg bg-gray-900 border border-gray-700 text-white text-xs">
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span id="sched-status-msg" class="text-[11px] text-emerald-300 hidden"></span>
+                    <button onclick="saveScheduleSettings()"
+                        class="px-3.5 py-1.5 rounded-lg bg-rose-600/80 hover:bg-rose-500 text-white text-xs font-medium transition-colors whitespace-nowrap">
+                        บันทึกตารางเวลา
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- GIF Library & Temperature Thresholds (WiFi) -->
+        <div class="glass-panel p-6 rounded-2xl space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                    <svg class="w-5 h-5 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                    <h2 class="text-lg font-semibold text-white">คลังภาพ (JPG/GIF) &amp; ช่วงอุณหภูมิบนหน้าจอบอร์ด (WiFi)</h2>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 text-xs">
+                    <span id="esp-transport-badge" class="px-2.5 py-1 rounded-full bg-gray-800 text-gray-400 border border-gray-700">กำลังตรวจสอบ...</span>
+                    <span id="esp-ip-badge" class="px-2.5 py-1 rounded-full bg-gray-800 text-sky-300 border border-gray-700">IP: --</span>
+                </div>
+            </div>
+
+            <!-- Temperature Thresholds + Slideshow Settings -->
+            <div class="bg-gray-800/40 p-4 rounded-xl border border-gray-700/50 space-y-3">
+                <div class="flex flex-col md:flex-row md:items-end gap-4">
+                    <div class="flex-1">
+                        <label for="input-cold-max" class="block text-xs text-sky-300 font-medium mb-1">เกณฑ์ "หนาว" (ต่ำกว่า °C)</label>
+                        <input id="input-cold-max" type="number" step="0.5" min="-20" max="75" value="30.0"
+                            oninput="onThresholdInput()"
+                            class="w-full px-3 py-2 rounded-lg bg-gray-900 border border-gray-700 text-white text-sm focus:outline-none focus:border-sky-400">
+                    </div>
+                    <div class="flex-1 text-center py-2 px-3 rounded-lg bg-gray-900/60 border border-gray-700/60 text-xs text-emerald-300">
+                        ช่วง "สบาย": <span id="comfy-range-text" class="font-semibold">30.0°C – 33.0°C</span>
+                    </div>
+                    <div class="flex-1">
+                        <label for="input-hot-min" class="block text-xs text-amber-300 font-medium mb-1">เกณฑ์ "ร้อน" (มากกว่า °C)</label>
+                        <input id="input-hot-min" type="number" step="0.5" min="-19" max="80" value="33.0"
+                            oninput="onThresholdInput()"
+                            class="w-full px-3 py-2 rounded-lg bg-gray-900 border border-gray-700 text-white text-sm focus:outline-none focus:border-amber-400">
+                    </div>
+                    <button onclick="saveThresholds()"
+                        class="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-sm font-medium transition-colors whitespace-nowrap">
+                        บันทึกช่วงอุณหภูมิ
+                    </button>
+                </div>
+
+                <!-- Slideshow Timing & Order -->
+                <div class="pt-3 border-t border-gray-700/40 flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex flex-wrap items-center gap-3 text-xs text-gray-300">
+                        <span>สไลด์โชว์อัตโนมัติ (JPG/GIF ในโฟลเดอร์ หนาว/สบาย/ร้อน): เปลี่ยนภาพทุก</span>
+                        <input id="input-slide-sec" type="number" min="3" max="120" value="8"
+                            class="w-20 px-2.5 py-1.5 rounded-lg bg-gray-900 border border-gray-700 text-white text-xs text-center focus:outline-none focus:border-sky-400">
+                        <span>วินาที</span>
+                        <label class="inline-flex items-center gap-1.5 cursor-pointer ml-2">
+                            <input id="input-slide-shuffle" type="checkbox" class="rounded bg-gray-900 border-gray-600 text-sky-500 focus:ring-0">
+                            <span>สุ่มลำดับภาพ</span>
+                        </label>
+                    </div>
+                    <button onclick="saveSlideshowSettings()"
+                        class="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium transition-colors">
+                        บันทึกตั้งค่าสไลด์โชว์
+                    </button>
+                </div>
+            </div>
+
+            <!-- Upload New Media (JPG/PNG/GIF) + Folder Gallery -->
+            <div class="bg-gray-800/40 p-4 rounded-xl border border-gray-700/50 space-y-3">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                    <div>
+                        <div class="text-sm font-medium text-gray-200">อัปโหลดภาพ (JPG / PNG / WebP / GIF) ลง SD Card ผ่าน WiFi</div>
+                        <div class="text-xs text-gray-400">สัดส่วนพอดีจอ <span class="text-sky-300 font-medium">7:9 (168×216 px แนวตั้ง)</span> — ตั้งชื่อไฟล์อัตโนมัติตามหมวดหมู่ (<span class="text-emerald-300">หนาว_01, สบาย_01, ร้อน_01</span>)</div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <select id="upload-target-folder"
+                            class="px-2.5 py-2 rounded-lg bg-gray-900 border border-gray-700 text-xs text-white focus:outline-none focus:border-sky-400">
+                            <option value="cold">ชุดภาพ "หนาว" (/cold)</option>
+                            <option value="comfy" selected>ชุดภาพ "สบาย" (/comfy)</option>
+                            <option value="hot">ชุดภาพ "ร้อน" (/hot)</option>
+                            <option value="gifs">คลังสำรอง (/gifs)</option>
+                        </select>
+                        <input id="gif-file-input" type="file" multiple accept=".gif,.jpg,.jpeg,.png,.webp,image/gif,image/jpeg,image/png,image/webp"
+                            class="text-xs text-gray-300 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-600 file:text-white hover:file:bg-indigo-500 cursor-pointer">
+                        <button id="btn-upload-gif" onclick="handleMediaUploadSelection()"
+                            class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition-colors whitespace-nowrap">
+                            ปรับภาพ / อัปโหลดขึ้นบอร์ด
+                        </button>
+                    </div>
+                </div>
+                <div id="gif-upload-status" class="text-xs text-gray-400 hidden"></div>
+
+                <!-- Folder Filter Tabs + Multi-Select Delete Controls -->
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <div id="media-folder-tabs" class="flex flex-wrap gap-2">
+                        <button onclick="setMediaFolderFilter('all')" data-folder-tab="all" class="px-3 py-1 rounded-full text-xs font-medium bg-sky-600 text-white">ทั้งหมด</button>
+                        <button onclick="setMediaFolderFilter('cold')" data-folder-tab="cold" class="px-3 py-1 rounded-full text-xs font-medium bg-gray-800 text-gray-300 border border-gray-700">หนาว (/cold)</button>
+                        <button onclick="setMediaFolderFilter('comfy')" data-folder-tab="comfy" class="px-3 py-1 rounded-full text-xs font-medium bg-gray-800 text-gray-300 border border-gray-700">สบาย (/comfy)</button>
+                        <button onclick="setMediaFolderFilter('hot')" data-folder-tab="hot" class="px-3 py-1 rounded-full text-xs font-medium bg-gray-800 text-gray-300 border border-gray-700">ร้อน (/hot)</button>
+                        <button onclick="setMediaFolderFilter('gifs')" data-folder-tab="gifs" class="px-3 py-1 rounded-full text-xs font-medium bg-gray-800 text-gray-300 border border-gray-700">คลังเดิม (/gifs)</button>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button id="btn-toggle-select" onclick="toggleMediaSelectMode()"
+                            class="px-3 py-1 rounded-lg text-xs font-medium bg-gray-800 hover:bg-gray-700 text-gray-300 border border-gray-700">
+                            เลือกหลายรูปเพื่อลบ
+                        </button>
+                        <button id="btn-delete-selected" onclick="deleteSelectedMedia()"
+                            class="hidden px-3 py-1 rounded-lg text-xs font-medium bg-rose-600 hover:bg-rose-500 text-white">
+                            ลบที่เลือก (0 รูป)
+                        </button>
+                        <button id="btn-cancel-select" onclick="toggleMediaSelectMode(false)"
+                            class="hidden px-2.5 py-1 rounded-lg text-xs bg-gray-800 text-gray-300 border border-gray-700">
+                            ยกเลิก
+                        </button>
+                    </div>
+                </div>
+
+                <div id="gif-library-list" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-3 pt-2"></div>
+            </div>
+
+            <!-- Collapsible Advanced Fallback: Legacy 3 Single-GIF Selectors -->
+            <details class="bg-gray-800/30 rounded-xl border border-gray-700/50 p-3">
+                <summary class="cursor-pointer text-xs text-gray-400 hover:text-gray-200 font-medium select-none">
+                    ตั้งค่าขั้นสูง: ภาพสำรองเมื่อโฟลเดอร์หมวดหมู่ยังว่าง (GIF เดี่ยว)
+                </summary>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-3">
+                    <div class="bg-gray-800/40 p-4 rounded-xl border border-sky-500/30 space-y-2">
+                        <div class="text-xs font-semibold text-sky-300 uppercase">ภาพสำรองตอน "หนาว"</div>
+                        <div class="h-28 rounded-lg bg-gray-900/70 border border-gray-700/50 flex items-center justify-center overflow-hidden">
+                            <img id="preview-cold" class="max-h-24 max-w-full object-contain hidden" alt="Cold GIF">
+                            <span id="preview-cold-empty" class="text-xs text-gray-500">ไม่มีภาพตัวอย่างบน PC</span>
+                        </div>
+                        <select id="select-cold-gif" onchange="assignMoodGif('cold_gif', this.value)"
+                            class="w-full px-2.5 py-2 rounded-lg bg-gray-900 border border-gray-700 text-xs text-white focus:outline-none focus:border-sky-400"></select>
+                    </div>
+
+                    <div class="bg-gray-800/40 p-4 rounded-xl border border-emerald-500/30 space-y-2">
+                        <div class="text-xs font-semibold text-emerald-300 uppercase">ภาพสำรองตอน "สบาย"</div>
+                        <div class="h-28 rounded-lg bg-gray-900/70 border border-gray-700/50 flex items-center justify-center overflow-hidden">
+                            <img id="preview-comfy" class="max-h-24 max-w-full object-contain hidden" alt="Comfy GIF">
+                            <span id="preview-comfy-empty" class="text-xs text-gray-500">ไม่มีภาพตัวอย่างบน PC</span>
+                        </div>
+                        <select id="select-comfy-gif" onchange="assignMoodGif('comfy_gif', this.value)"
+                            class="w-full px-2.5 py-2 rounded-lg bg-gray-900 border border-gray-700 text-xs text-white focus:outline-none focus:border-emerald-400"></select>
+                    </div>
+
+                    <div class="bg-gray-800/40 p-4 rounded-xl border border-amber-500/30 space-y-2">
+                        <div class="text-xs font-semibold text-amber-300 uppercase">ภาพสำรองตอน "ร้อน"</div>
+                        <div class="h-28 rounded-lg bg-gray-900/70 border border-gray-700/50 flex items-center justify-center overflow-hidden">
+                            <img id="preview-hot" class="max-h-24 max-w-full object-contain hidden" alt="Hot GIF">
+                            <span id="preview-hot-empty" class="text-xs text-gray-500">ไม่มีภาพตัวอย่างบน PC</span>
+                        </div>
+                        <select id="select-hot-gif" onchange="assignMoodGif('hot_gif', this.value)"
+                            class="w-full px-2.5 py-2 rounded-lg bg-gray-900 border border-gray-700 text-xs text-white focus:outline-none focus:border-amber-400"></select>
+                    </div>
+                </div>
+            </details>
+        </div>
+
+        </div> <!-- END panel-board -->
+
+    </div>
+
+    <!-- Interactive Image Crop & Resize Modal (7:9 / 168x216 px) -->
+    <div id="crop-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-gray-900 border border-gray-700 rounded-2xl max-w-2xl w-full p-5 space-y-4 shadow-2xl">
+            <div class="flex items-center justify-between gap-2">
+                <div>
+                    <h3 class="text-base font-bold text-white">ปรับย่อ &amp; ครอปภาพสำหรับหน้าจอ ESP32</h3>
+                    <div id="crop-queue-label" class="text-xs text-sky-300 mt-0.5">สัดส่วนพอดีจอ: 7:9 (168 × 216 px แนวตั้ง)</div>
+                </div>
+                <button onclick="closeCropModal(true)" class="px-2.5 py-1 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 text-xs">ปิด</button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5 items-start">
+                <!-- Interactive Crop Canvas -->
+                <div class="flex flex-col items-center gap-2">
+                    <div class="relative rounded-xl overflow-hidden border-2 border-sky-400/70 bg-[#1E293B] shadow-inner select-none"
+                         style="width: 252px; height: 324px;">
+                        <canvas id="crop-canvas" width="252" height="324" class="cursor-grab active:cursor-grabbing block touch-none"></canvas>
+                        <div class="pointer-events-none absolute inset-0 border border-white/15"></div>
+                    </div>
+                    <div class="text-[11px] text-gray-400">ลากภาพเพื่อเลื่อนตำแหน่ง · หมุนลูกกลิ้งเมาส์เพื่อซูม</div>
+                </div>
+
+                <!-- Controls & Live 168x216 Preview -->
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-xs text-gray-300 font-medium mb-1">บันทึกเข้าชุดภาพ</label>
+                        <select id="crop-folder-select"
+                            class="w-full px-3 py-2 rounded-lg bg-gray-800 border border-gray-700 text-xs text-white focus:outline-none focus:border-sky-400">
+                            <option value="cold">ชุดภาพ "หนาว" (/cold)</option>
+                            <option value="comfy">ชุดภาพ "สบาย" (/comfy)</option>
+                            <option value="hot">ชุดภาพ "ร้อน" (/hot)</option>
+                            <option value="gifs">คลังสำรอง (/gifs)</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs text-gray-300 font-medium mb-1">รูปแบบการวางภาพ</label>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button id="btn-crop-fill" onclick="setCropFitMode('fill')"
+                                class="px-2.5 py-2 rounded-lg text-xs font-medium border border-sky-400 bg-sky-500/20 text-sky-200">
+                                ครอปเต็มกรอบ (7:9)
+                            </button>
+                            <button id="btn-crop-fit" onclick="setCropFitMode('fit')"
+                                class="px-2.5 py-2 rounded-lg text-xs font-medium border border-gray-700 bg-gray-800 text-gray-300">
+                                ย่อพอดีกรอบ (Fit)
+                            </button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between text-xs text-gray-300 mb-1">
+                            <span>ซูมภาพ</span>
+                            <span id="crop-zoom-label" class="text-sky-300 font-semibold">100%</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <input id="crop-zoom-slider" type="range" min="0.4" max="4.0" step="0.02" value="1.0"
+                                class="flex-1 h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-sky-400">
+                            <button onclick="resetCropTransform()" class="px-2.5 py-1 rounded-lg bg-gray-800 hover:bg-gray-700 text-[11px] text-gray-300 border border-gray-700">จัดกลาง</button>
+                        </div>
+                    </div>
+
+                    <div class="bg-gray-800/50 rounded-xl p-3 border border-gray-700/60 flex items-center gap-3">
+                        <canvas id="crop-preview-168" width="168" height="216" class="rounded border border-gray-600 bg-[#1E293B]" style="width: 56px; height: 72px;"></canvas>
+                        <div class="text-[11px] text-gray-400 space-y-0.5">
+                            <div class="text-gray-200 font-medium">ขนาดส่งเข้าบอร์ดจริง</div>
+                            <div>168 × 216 px (Baseline JPG)</div>
+                            <div>สัดส่วน 7 : 9 ไม่เพี้ยนบนจอ</div>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col gap-2 pt-1">
+                        <button id="btn-crop-confirm" onclick="confirmCropAndUpload()"
+                            class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition-colors">
+                            ครอป &amp; อัปโหลดขึ้นบอร์ด
+                        </button>
+                        <div class="flex gap-2">
+                            <button id="btn-crop-batch" onclick="autoUploadRemainingQueue()"
+                                class="hidden flex-1 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-medium transition-colors">
+                                อัปโหลดรูปที่เหลือทั้งหมดอัตโนมัติ
+                            </button>
+                            <button id="btn-crop-skip" onclick="skipCurrentCropItem()"
+                                class="hidden px-3 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 text-[11px] border border-gray-700">
+                                ข้าม
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let envChart = null;
+        let apiReachable = true;
+        let boardConnected = null;
+        let hasCurrentData = false;
+
+        // ฟังก์ชันแปลงวันที่ให้เป็น DD/MM/YYYY
+        function formatDateThai(ts) {
+            if (!ts) return '--';
+            const parts = ts.split(' ');
+            const dateParts = parts[0].split('-');
+            if (dateParts.length === 3) {
+                return `${dateParts[2]}/${dateParts[1]}/${dateParts[0]}` + (parts[1] ? ` ${parts[1]}` : '');
+            }
+            return ts;
+        }
+
+        let currentChartRange = '24h';
+        let currentChartRows = [];
+
+        function setChartRange(range) {
+            currentChartRange = range;
+            document.querySelectorAll('[data-chart-range]').forEach(btn => {
+                const active = btn.getAttribute('data-chart-range') === range;
+                btn.className = active
+                    ? 'px-3 py-1 rounded-lg text-xs font-medium bg-indigo-600 text-white'
+                    : 'px-3 py-1 rounded-lg text-xs font-medium text-gray-300 hover:text-white';
+            });
+            const titleEl = document.querySelector('#chart-title span');
+            if (titleEl) {
+                if (range === '7d') titleEl.innerText = 'ข้อมูลย้อนหลัง 7 วัน (เฉลี่ยรายวัน)';
+                else if (range === '30d') titleEl.innerText = 'ข้อมูลย้อนหลัง 30 วัน (เฉลี่ยรายวัน)';
+                else titleEl.innerText = 'ข้อมูลย้อนหลัง (24 ชั่วโมงล่าสุด · รายชั่วโมง)';
+            }
+            fetchData();
+        }
+
+        function exportCurrentCsv() {
+            window.location.href = `/api/export?range=${encodeURIComponent(currentChartRange)}`;
+        }
+
+        // ฟังก์ชันดึงข้อมูลจาก API สำหรับกราฟ
+        async function fetchData() {
+            try {
+                const response = await fetch(`/api/data?range=${encodeURIComponent(currentChartRange)}`);
+                const data = await response.json();
+                updateChart(data);
+            } catch (error) {
+                console.error("Error fetching data:", error);
+            }
+        }
+
+        // ฟังก์ชันอัปเดตสถานะระบบบน Header
+        function setSystemStatus(state) {
+            const badge = document.getElementById('status-badge');
+            const ping = document.getElementById('status-ping');
+            const dot = document.getElementById('status-dot');
+            const text = document.getElementById('status-text');
+            if (!badge || !ping || !dot || !text) return;
+
+            if (state === 'active') {
+                badge.className = 'flex items-center space-x-2 text-emerald-400 font-medium';
+                ping.className = 'animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75';
+                dot.className = 'relative inline-flex rounded-full h-3 w-3 bg-emerald-500';
+                text.innerText = 'กำลังบันทึกข้อมูล';
+            } else if (state === 'waiting') {
+                badge.className = 'flex items-center space-x-2 text-amber-400 font-medium';
+                ping.className = 'hidden';
+                dot.className = 'relative inline-flex rounded-full h-3 w-3 bg-amber-500';
+                text.innerText = 'รอข้อมูลจากเซนเซอร์';
+            } else if (state === 'disconnected') {
+                badge.className = 'flex items-center space-x-2 text-rose-400 font-medium';
+                ping.className = 'hidden';
+                dot.className = 'relative inline-flex rounded-full h-3 w-3 bg-rose-500';
+                text.innerText = 'บอร์ดไม่ได้เชื่อมต่อ';
+            } else {
+                badge.className = 'flex items-center space-x-2 text-rose-400 font-medium';
+                ping.className = 'hidden';
+                dot.className = 'relative inline-flex rounded-full h-3 w-3 bg-rose-500';
+                text.innerText = 'ขาดการเชื่อมต่อ';
+            }
+        }
+
+        function updateHeaderStatus() {
+            if (!apiReachable) {
+                setSystemStatus('offline');
+            } else if (boardConnected === false) {
+                setSystemStatus('disconnected');
+            } else if (hasCurrentData) {
+                setSystemStatus('active');
+            } else {
+                setSystemStatus('waiting');
+            }
+        }
+
+        function calcHeatIndexC(tempC, rh) {
+            if (tempC < 27 || rh < 40) return null;
+            const tf = tempC * 1.8 + 32;
+            const hiF = -42.379 + 2.04901523 * tf + 10.14333127 * rh
+                - 0.22475541 * tf * rh - 0.00683783 * tf * tf - 0.05481717 * rh * rh
+                + 0.00122874 * tf * tf * rh + 0.00085282 * tf * rh * rh
+                - 0.00000199 * tf * tf * rh * rh;
+            return (hiF - 32) / 1.8;
+        }
+
+        // ฟังก์ชันดึงข้อมูลปัจจุบัน (เฉลี่ย 10 นาที)
+        async function fetchCurrent() {
+            try {
+                const response = await fetch('/api/current');
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+                const latest = await response.json();
+                apiReachable = true;
+
+                const feelsBadge = document.getElementById('feels-like-badge');
+                if (latest.temperature !== null && latest.temperature !== undefined) {
+                    document.getElementById('current-temp').innerHTML = latest.temperature.toFixed(1) + ' <span class="text-2xl text-blue-400">°C</span>';
+                    document.getElementById('current-humid').innerHTML = latest.humidity.toFixed(1) + ' <span class="text-2xl text-emerald-400">%</span>';
+
+                    const hi = calcHeatIndexC(latest.temperature, latest.humidity);
+                    if (feelsBadge) {
+                        if (hi !== null) {
+                            feelsBadge.innerText = `รู้สึกเหมือน ${hi.toFixed(1)}°C`;
+                            feelsBadge.classList.remove('hidden');
+                        } else {
+                            feelsBadge.classList.add('hidden');
+                        }
+                    }
+
+                    const timeStr = "อัปเดต: " + formatDateThai(latest.timestamp);
+                    document.getElementById('temp-time').innerText = timeStr;
+                    document.getElementById('humid-time').innerText = timeStr;
+                    hasCurrentData = true;
+                } else {
+                    document.getElementById('current-temp').innerHTML = '-- <span class="text-2xl text-blue-400">°C</span>';
+                    document.getElementById('current-humid').innerHTML = '-- <span class="text-2xl text-emerald-400">%</span>';
+                    if (feelsBadge) feelsBadge.classList.add('hidden');
+                    document.getElementById('temp-time').innerText = "รอข้อมูล...";
+                    document.getElementById('humid-time').innerText = "รอข้อมูล...";
+                    hasCurrentData = false;
+                }
+                updateHeaderStatus();
+            } catch (error) {
+                console.error("Error fetching current data:", error);
+                apiReachable = false;
+                updateHeaderStatus();
+            }
+        }
+
+        // ฟังก์ชันดึงข้อมูลสถิติ
+        async function fetchStats() {
+            try {
+                const response = await fetch('/api/stats');
+                const stats = await response.json();
+                
+                const formatTime = (ts) => ts ? ts.split(' ')[1].substring(0, 5) : '--:--';
+
+                if(stats.today && stats.today.max) {
+                    document.getElementById('stat-today-max-temp').innerText = stats.today.max.temp.toFixed(1) + '°C';
+                    document.getElementById('stat-today-max-time').innerText = 'เวลา ' + formatTime(stats.today.max.time);
+                }
+                if(stats.today && stats.today.min) {
+                    document.getElementById('stat-today-min-temp').innerText = stats.today.min.temp.toFixed(1) + '°C';
+                    document.getElementById('stat-today-min-time').innerText = 'เวลา ' + formatTime(stats.today.min.time);
+                }
+                
+                if(stats.month && stats.month.max) {
+                    document.getElementById('stat-month-max-temp').innerText = stats.month.max.temp.toFixed(1) + '°C';
+                    document.getElementById('stat-month-max-time').innerText = formatDateThai(stats.month.max.time);
+                }
+                if(stats.month && stats.month.min) {
+                    document.getElementById('stat-month-min-temp').innerText = stats.month.min.temp.toFixed(1) + '°C';
+                    document.getElementById('stat-month-min-time').innerText = formatDateThai(stats.month.min.time);
+                }
+                
+                if(stats.all_time && stats.all_time.max) {
+                    document.getElementById('stat-all-max-temp').innerText = stats.all_time.max.temp.toFixed(1) + '°C';
+                    document.getElementById('stat-all-max-time').innerText = formatDateThai(stats.all_time.max.time);
+                }
+                if(stats.all_time && stats.all_time.min) {
+                    document.getElementById('stat-all-min-temp').innerText = stats.all_time.min.temp.toFixed(1) + '°C';
+                    document.getElementById('stat-all-min-time').innerText = formatDateThai(stats.all_time.min.time);
+                }
+            } catch (error) {
+                console.error("Error fetching stats:", error);
+            }
+        }
+
+        // ฟังก์ชันวาดกราฟและอัปเดตข้อมูลกราฟ
+        function updateChart(data) {
+            currentChartRows = data || [];
+            // เตรียมข้อมูล
+            const labels = currentChartRows.map(row => {
+                const parts = row.timestamp.split(' ');
+                if (parts.length > 1) {
+                    const timeParts = parts[1].split(':');
+                    return `${timeParts[0]}:${timeParts[1]}`;
+                }
+                const d = parts[0].split('-');
+                if (d.length === 3) {
+                    return `${d[2]}/${d[1]}`;
+                }
+                return row.timestamp;
+            });
+            const temps = currentChartRows.map(row => Number(row.temperature.toFixed(2)));
+            const humids = currentChartRows.map(row => Number(row.humidity.toFixed(2)));
+
+            if (envChart) {
+                // ถ้ามีกราฟอยู่แล้ว ให้อัปเดตข้อมูลแล้วเรนเดอร์ใหม่
+                envChart.data.labels = labels;
+                envChart.data.datasets[0].data = temps;
+                envChart.data.datasets[1].data = humids;
+                envChart.update();
+            } else {
+                // ถ้ายังไม่มีกราฟ ให้สร้างใหม่
+                const ctx = document.getElementById('envChart').getContext('2d');
+                
+                // ตั้งค่าฟอนต์พื้นฐาน
+                Chart.defaults.color = '#9CA3AF';
+                Chart.defaults.font.family = "'Inter', sans-serif";
+
+                envChart = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: labels,
+                        datasets: [
+                            {
+                                label: 'อุณหภูมิ (°C)',
+                                data: temps,
+                                borderColor: '#60A5FA', // blue-400
+                                backgroundColor: 'rgba(96, 165, 250, 0.1)',
+                                borderWidth: 3,
+                                pointBackgroundColor: '#1E3A8A',
+                                pointBorderColor: '#60A5FA',
+                                pointBorderWidth: 2,
+                                pointRadius: 4,
+                                pointHoverRadius: 6,
+                                tension: 0.4, // ทำให้เส้นโค้งสวยงาม
+                                fill: true,
+                                yAxisID: 'y'
+                            },
+                            {
+                                label: 'ความชื้น (%)',
+                                data: humids,
+                                borderColor: '#34D399', // emerald-400
+                                backgroundColor: 'rgba(52, 211, 153, 0.05)',
+                                borderWidth: 3,
+                                borderDash: [5, 5], // เส้นประ
+                                pointBackgroundColor: '#064E3B',
+                                pointBorderColor: '#34D399',
+                                pointBorderWidth: 2,
+                                pointRadius: 4,
+                                pointHoverRadius: 6,
+                                tension: 0.4,
+                                fill: true,
+                                yAxisID: 'y1'
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        interaction: {
+                            mode: 'index',
+                            intersect: false,
+                        },
+                        plugins: {
+                            legend: {
+                                position: 'top',
+                                labels: {
+                                    usePointStyle: true,
+                                    padding: 20,
+                                    font: { size: 13, weight: '500' }
+                                }
+                            },
+                            tooltip: {
+                                backgroundColor: 'rgba(17, 24, 39, 0.9)',
+                                titleColor: '#F3F4F6',
+                                bodyColor: '#F3F4F6',
+                                borderColor: 'rgba(255,255,255,0.1)',
+                                borderWidth: 1,
+                                padding: 12,
+                                boxPadding: 6,
+                                usePointStyle: true,
+                                callbacks: {
+                                    afterBody: (items) => {
+                                        if (!items || items.length === 0) return '';
+                                        const row = currentChartRows[items[0].dataIndex];
+                                        if (row && typeof row.min_temp === 'number' && typeof row.max_temp === 'number') {
+                                            return `ต่ำสุด/สูงสุดของวัน: ${row.min_temp.toFixed(1)}°C – ${row.max_temp.toFixed(1)}°C`;
+                                        }
+                                        return '';
+                                    }
+                                }
+                            }
+                        },
+                        scales: {
+                            x: {
+                                grid: {
+                                    color: 'rgba(255, 255, 255, 0.05)',
+                                    drawBorder: false
+                                },
+                                ticks: { maxRotation: 45, minRotation: 45 }
+                            },
+                            y: {
+                                type: 'linear',
+                                display: true,
+                                position: 'right',
+                                title: {
+                                    display: true,
+                                    text: 'อุณหภูมิ (°C)',
+                                    color: '#60A5FA'
+                                },
+                                grid: {
+                                    drawOnChartArea: false // ไม่ให้เส้นกริดซ้อนกัน
+                                }
+                            },
+                            y1: {
+                                type: 'linear',
+                                display: true,
+                                position: 'left',
+                                title: {
+                                    display: true,
+                                    text: 'ความชื้น (%)',
+                                    color: '#34D399'
+                                },
+                                grid: {
+                                    color: 'rgba(255, 255, 255, 0.05)',
+                                    drawBorder: false
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+        }
+
+        let activeMainTab = sessionStorage.getItem('dht22_tab') || 'overview';
+
+        function switchMainTab(tab) {
+            activeMainTab = (tab === 'board') ? 'board' : 'overview';
+            sessionStorage.setItem('dht22_tab', activeMainTab);
+            const pOver = document.getElementById('panel-overview');
+            const pBoard = document.getElementById('panel-board');
+            const tOver = document.getElementById('tab-overview');
+            const tBoard = document.getElementById('tab-board');
+            if (activeMainTab === 'board') {
+                pOver.classList.add('hidden');
+                pBoard.classList.remove('hidden');
+                tOver.className = 'px-4 py-2 rounded-xl text-sm font-semibold bg-gray-800/70 text-gray-300 hover:bg-gray-800 border border-gray-700/60 transition-all flex items-center gap-2';
+                tBoard.className = 'px-4 py-2 rounded-xl text-sm font-semibold bg-sky-600 text-white shadow transition-all flex items-center gap-2';
+                fetchBoardHealth();
+            } else {
+                pOver.classList.remove('hidden');
+                pBoard.classList.add('hidden');
+                tOver.className = 'px-4 py-2 rounded-xl text-sm font-semibold bg-sky-600 text-white shadow transition-all flex items-center gap-2';
+                tBoard.className = 'px-4 py-2 rounded-xl text-sm font-semibold bg-gray-800/70 text-gray-300 hover:bg-gray-800 border border-gray-700/60 transition-all flex items-center gap-2';
+                if (envChart) envChart.resize();
+            }
+        }
+
+        function minsToTimeInput(mins) {
+            const m = ((Number(mins) || 0) % 1440 + 1440) % 1440;
+            const hh = String(Math.floor(m / 60)).padStart(2, '0');
+            const mm = String(m % 60).padStart(2, '0');
+            return `${hh}:${mm}`;
+        }
+
+        function timeInputToMins(str) {
+            const parts = String(str || '00:00').split(':');
+            const h = parseInt(parts[0], 10) || 0;
+            const m = parseInt(parts[1], 10) || 0;
+            return Math.max(0, Math.min(1439, h * 60 + m));
+        }
+
+        async function fetchBoardHealth() {
+            const rssiEl = document.getElementById('health-rssi-badge');
+            const sdEl = document.getElementById('health-sd-badge');
+            const qEl = document.getElementById('health-queue-badge');
+            if (!rssiEl || !sdEl || !qEl) return;
+            try {
+                const resp = await fetch('/api/board/status');
+                if (!resp.ok) return;
+                const st = await resp.json();
+                if (st.online === false || !st.ip) {
+                    rssiEl.innerText = 'WiFi: ออฟไลน์';
+                    rssiEl.className = 'px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-300 border border-rose-500/30';
+                    sdEl.innerText = 'SD Card: --';
+                    qEl.innerText = 'คิวค้างคืน: --';
+                    return;
+                }
+                const rssi = Number(st.rssi || 0);
+                let sigText = 'พอใช้';
+                let sigCls = 'bg-amber-500/15 text-amber-300 border-amber-500/30';
+                if (rssi >= -60) { sigText = 'ดีมาก'; sigCls = 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'; }
+                else if (rssi >= -75) { sigText = 'ปกติ'; sigCls = 'bg-sky-500/15 text-sky-300 border-sky-500/30'; }
+                else if (rssi < -80) { sigText = 'อ่อน'; sigCls = 'bg-rose-500/15 text-rose-300 border-rose-500/30'; }
+                rssiEl.innerText = `WiFi: ${rssi} dBm (${sigText})`;
+                rssiEl.className = 'px-2.5 py-1 rounded-lg border ' + sigCls;
+
+                sdEl.innerText = st.sd_ready ? 'SD Card: พร้อมใช้งาน' : 'SD Card: ไม่พบการ์ด';
+                sdEl.className = st.sd_ready
+                    ? 'px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                    : 'px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-300 border border-rose-500/30';
+
+                const pending = Number(st.pending_offline || 0);
+                qEl.innerText = `คิวค้างคืน: ${pending} ชม.`;
+                qEl.className = pending > 0
+                    ? 'px-2.5 py-1 rounded-lg bg-indigo-500/15 text-indigo-300 border border-indigo-500/30'
+                    : 'px-2.5 py-1 rounded-lg bg-gray-800/70 text-gray-300 border border-gray-700/60';
+            } catch (e) {
+                console.error('Error fetching board health:', e);
+            }
+        }
+
+        // --- ควบคุมหน้าจอ ESP32 ---
+        let isDraggingBrightness = false;
+        let brightnessTimer = null;
+
+        function renderDisplayState(state) {
+            const connBadge = document.getElementById('display-conn-badge');
+            const modeBadge = document.getElementById('display-mode-badge');
+            const tabDot = document.getElementById('tab-board-dot');
+            const slider = document.getElementById('brightness-slider');
+            const valLabel = document.getElementById('brightness-value');
+
+            boardConnected = Boolean(state.connected);
+            if (tabDot) {
+                tabDot.className = boardConnected
+                    ? 'w-2 h-2 rounded-full bg-emerald-400'
+                    : 'w-2 h-2 rounded-full bg-rose-400';
+            }
+            if (state.connected) {
+                connBadge.innerText = 'เชื่อมต่อบอร์ดแล้ว';
+                connBadge.className = 'px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+            } else {
+                connBadge.innerText = 'ยังไม่เชื่อมต่อบอร์ด';
+                connBadge.className = 'px-2.5 py-1 rounded-full bg-gray-800 text-gray-400 border border-gray-700';
+            }
+            updateHeaderStatus();
+
+            if (!isDraggingBrightness) {
+                slider.value = state.brightness;
+                valLabel.innerText = state.brightness + '%';
+            }
+
+            const btnOn = document.getElementById('btn-disp-on');
+            const btnBlOff = document.getElementById('btn-disp-bl-off');
+            const btnSleep = document.getElementById('btn-disp-sleep');
+            const baseBtn = 'px-3 py-3 rounded-xl text-sm font-medium border transition-all text-center ';
+
+            btnOn.className = baseBtn + (state.mode === 'on'
+                ? 'border-emerald-400 bg-emerald-500/25 text-emerald-200 ring-1 ring-emerald-400/50'
+                : 'border-gray-700 bg-gray-800/60 text-gray-300 hover:bg-emerald-600/30 hover:border-emerald-400');
+            btnBlOff.className = baseBtn + (state.mode === 'backlight_off'
+                ? 'border-amber-400 bg-amber-500/25 text-amber-200 ring-1 ring-amber-400/50'
+                : 'border-gray-700 bg-gray-800/60 text-gray-300 hover:bg-amber-600/30 hover:border-amber-400');
+            btnSleep.className = baseBtn + (state.mode === 'sleep'
+                ? 'border-rose-400 bg-rose-500/25 text-rose-200 ring-1 ring-rose-400/50'
+                : 'border-gray-700 bg-gray-800/60 text-gray-300 hover:bg-rose-600/30 hover:border-rose-400');
+
+            if (state.mode === 'on') {
+                modeBadge.innerText = 'เปิดหน้าจออยู่';
+                modeBadge.className = 'px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+            } else if (state.mode === 'backlight_off') {
+                modeBadge.innerText = 'ปิดแค่ไฟจอ';
+                modeBadge.className = 'px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30';
+            } else {
+                modeBadge.innerText = 'ดับจอ (Sleep)';
+                modeBadge.className = 'px-2.5 py-1 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30';
+            }
+
+            renderBoardWifiAndConfig(state);
+        }
+
+        let currentBoardState = null;
+        let currentGifItems = [];
+        let thresholdsInitialized = false;
+        let lastKnownOfflineSyncAt = null;
+        let slideshowInitialized = false;
+        let scheduleInitialized = false;
+        let activeMediaFolderFilter = 'all';
+        let mediaSelectMode = false;
+        let selectedMediaPaths = new Set();
+
+        function renderBoardWifiAndConfig(state) {
+            currentBoardState = state;
+            const tBadge = document.getElementById('esp-transport-badge');
+            const ipBadge = document.getElementById('esp-ip-badge');
+            if (state.usb_connected && state.wifi_connected) {
+                tBadge.innerText = 'USB + WiFi พร้อมใช้งาน';
+                tBadge.className = 'px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+            } else if (state.usb_connected) {
+                tBadge.innerText = state.esp_ip ? 'USB (พร้อมอัปโหลด WiFi)' : 'เชื่อมต่อผ่าน USB';
+                tBadge.className = 'px-2.5 py-1 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30';
+            } else if (state.wifi_connected) {
+                tBadge.innerText = 'เชื่อมต่อผ่าน WiFi';
+                tBadge.className = 'px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+            } else {
+                tBadge.innerText = 'ยังไม่เชื่อมต่อ';
+                tBadge.className = 'px-2.5 py-1 rounded-full bg-gray-800 text-gray-400 border border-gray-700';
+            }
+
+            ipBadge.innerText = state.esp_ip ? ('ESP32 IP: ' + state.esp_ip) : 'ESP32 IP: --';
+
+            const syncBadge = document.getElementById('offline-sync-badge');
+            if (syncBadge) {
+                if (state.last_offline_sync_at && state.last_offline_sync_count > 0) {
+                    const timePart = (state.last_offline_sync_at.split(' ')[1] || '').slice(0, 5);
+                    syncBadge.innerText = `ซิงค์ค้างคืน ${state.last_offline_sync_count} ชม.` + (timePart ? ` (${timePart})` : '');
+                    syncBadge.classList.remove('hidden');
+                    if (lastKnownOfflineSyncAt !== state.last_offline_sync_at) {
+                        lastKnownOfflineSyncAt = state.last_offline_sync_at;
+                        fetchData();
+                        fetchStats();
+                    }
+                } else {
+                    syncBadge.classList.add('hidden');
+                }
+            }
+
+            const coldInput = document.getElementById('input-cold-max');
+            const hotInput = document.getElementById('input-hot-min');
+            const isFocused = (document.activeElement === coldInput || document.activeElement === hotInput);
+            if (!thresholdsInitialized || !isFocused) {
+                if (typeof state.cold_max === 'number') coldInput.value = state.cold_max.toFixed(1);
+                if (typeof state.hot_min === 'number') hotInput.value = state.hot_min.toFixed(1);
+                thresholdsInitialized = true;
+                onThresholdInput();
+            }
+
+            const slideSecInput = document.getElementById('input-slide-sec');
+            const slideShufInput = document.getElementById('input-slide-shuffle');
+            if (slideSecInput && slideShufInput && (!slideshowInitialized || document.activeElement !== slideSecInput)) {
+                if (typeof state.slide_sec === 'number') slideSecInput.value = state.slide_sec;
+                if (typeof state.slide_shuffle === 'boolean') slideShufInput.checked = state.slide_shuffle;
+                slideshowInitialized = true;
+            }
+
+            const schedEnEl = document.getElementById('input-sched-enabled');
+            const sleepTimeEl = document.getElementById('input-sleep-time');
+            const wakeTimeEl = document.getElementById('input-wake-time');
+            const schedFocused = (document.activeElement === sleepTimeEl || document.activeElement === wakeTimeEl);
+            if (schedEnEl && sleepTimeEl && wakeTimeEl && (!scheduleInitialized || !schedFocused)) {
+                if (typeof state.schedule_enabled === 'boolean') schedEnEl.checked = state.schedule_enabled;
+                if (typeof state.sleep_min === 'number') sleepTimeEl.value = minsToTimeInput(state.sleep_min);
+                if (typeof state.wake_min === 'number') wakeTimeEl.value = minsToTimeInput(state.wake_min);
+                scheduleInitialized = true;
+            }
+
+            syncMoodSelectors();
+        }
+
+        async function saveScheduleSettings() {
+            const en = !!document.getElementById('input-sched-enabled').checked;
+            const sleepM = timeInputToMins(document.getElementById('input-sleep-time').value);
+            const wakeM = timeInputToMins(document.getElementById('input-wake-time').value);
+            await updateDisplay({ schedule_enabled: en, sleep_min: sleepM, wake_min: wakeM });
+            const msg = document.getElementById('sched-status-msg');
+            if (msg) {
+                msg.innerText = en
+                    ? `บันทึกแล้ว (ดับ ${minsToTimeInput(sleepM)} – เปิด ${minsToTimeInput(wakeM)})`
+                    : 'ปิดใช้งานตารางเวลาแล้ว';
+                msg.classList.remove('hidden');
+                setTimeout(() => msg.classList.add('hidden'), 3500);
+            }
+        }
+
+        async function saveSlideshowSettings() {
+            const sec = parseInt(document.getElementById('input-slide-sec').value, 10) || 8;
+            const shuf = !!document.getElementById('input-slide-shuffle').checked;
+            await updateDisplay({ slide_sec: Math.max(3, Math.min(120, sec)), slide_shuffle: shuf });
+            showGifStatus(`บันทึกตั้งค่าสไลด์โชว์เรียบร้อย (${Math.max(3, Math.min(120, sec))} วินาที${shuf ? ', สุ่มลำดับ' : ', เรียงลำดับ'})`, 'text-emerald-300');
+        }
+
+        function onThresholdInput() {
+            const c = parseFloat(document.getElementById('input-cold-max').value);
+            const h = parseFloat(document.getElementById('input-hot-min').value);
+            const lbl = document.getElementById('comfy-range-text');
+            if (!isNaN(c) && !isNaN(h)) {
+                lbl.innerText = `${c.toFixed(1)}°C – ${Math.max(h, c + 0.5).toFixed(1)}°C`;
+            }
+        }
+
+        async function saveThresholds() {
+            const c = parseFloat(document.getElementById('input-cold-max').value);
+            const h = parseFloat(document.getElementById('input-hot-min').value);
+            if (isNaN(c) || isNaN(h)) return;
+            await updateDisplay({ cold_max: c, hot_min: h });
+            showGifStatus(`บันทึกช่วงอุณหภูมิเรียบร้อย (${c.toFixed(1)}°C / ${Math.max(h, c + 0.5).toFixed(1)}°C)`, 'text-emerald-300');
+        }
+
+        function previewUrlForItem(item) {
+            if (!item || !item.has_preview) return null;
+            const base = item.sd_path.split('/').pop();
+            return '/api/gifs/preview?name=' + encodeURIComponent(base);
+        }
+
+        function setPreviewImage(imgId, emptyId, sdPath) {
+            const img = document.getElementById(imgId);
+            const empty = document.getElementById(emptyId);
+            const item = currentGifItems.find(x => x.sd_path === sdPath);
+            const url = previewUrlForItem(item);
+            if (url) {
+                img.src = url;
+                img.classList.remove('hidden');
+                empty.classList.add('hidden');
+            } else {
+                img.classList.add('hidden');
+                img.removeAttribute('src');
+                empty.classList.remove('hidden');
+            }
+        }
+
+        function syncMoodSelectors() {
+            if (!currentBoardState) return;
+            const slots = [
+                { sel: 'select-cold-gif', val: currentBoardState.cold_gif, img: 'preview-cold', empty: 'preview-cold-empty' },
+                { sel: 'select-comfy-gif', val: currentBoardState.comfy_gif, img: 'preview-comfy', empty: 'preview-comfy-empty' },
+                { sel: 'select-hot-gif', val: currentBoardState.hot_gif, img: 'preview-hot', empty: 'preview-hot-empty' }
+            ];
+
+            for (const s of slots) {
+                const el = document.getElementById(s.sel);
+                const opts = [];
+                const seen = new Set();
+                for (const item of currentGifItems) {
+                    seen.add(item.sd_path);
+                    const dim = item.width ? ` (${item.width}x${item.height})` : '';
+                    opts.push({ value: item.sd_path, label: `${item.display_name}${dim}` });
+                }
+                if (s.val && !seen.has(s.val)) {
+                    opts.unshift({ value: s.val, label: s.val });
+                }
+
+                el.innerHTML = '';
+                for (const o of opts) {
+                    const opt = document.createElement('option');
+                    opt.value = o.value;
+                    opt.textContent = o.label;
+                    el.appendChild(opt);
+                }
+                el.value = s.val;
+                setPreviewImage(s.img, s.empty, s.val);
+            }
+        }
+
+        function updateMediaTabCounts() {
+            const counts = { all: currentGifItems.length, cold: 0, comfy: 0, hot: 0, gifs: 0 };
+            for (const item of currentGifItems) {
+                if (item.folder === 'cold') counts.cold++;
+                else if (item.folder === 'comfy') counts.comfy++;
+                else if (item.folder === 'hot') counts.hot++;
+                else counts.gifs++;
+            }
+            const labels = {
+                all: `ทั้งหมด (${counts.all})`,
+                cold: `หนาว (${counts.cold})`,
+                comfy: `สบาย (${counts.comfy})`,
+                hot: `ร้อน (${counts.hot})`,
+                gifs: `คลังเดิม (${counts.gifs})`
+            };
+            document.querySelectorAll('#media-folder-tabs [data-folder-tab]').forEach(btn => {
+                const key = btn.getAttribute('data-folder-tab');
+                if (labels[key]) btn.innerText = labels[key];
+            });
+        }
+
+        function setMediaFolderFilter(folder) {
+            activeMediaFolderFilter = folder;
+            const btns = document.querySelectorAll('#media-folder-tabs [data-folder-tab]');
+            btns.forEach(btn => {
+                const isActive = btn.getAttribute('data-folder-tab') === folder;
+                btn.className = isActive
+                    ? 'px-3 py-1 rounded-full text-xs font-medium bg-sky-600 text-white'
+                    : 'px-3 py-1 rounded-full text-xs font-medium bg-gray-800 text-gray-300 border border-gray-700 hover:bg-gray-700';
+            });
+            renderGifLibrary();
+        }
+
+        function updateSelectModeButtons() {
+            const btnToggle = document.getElementById('btn-toggle-select');
+            const btnDel = document.getElementById('btn-delete-selected');
+            const btnCancel = document.getElementById('btn-cancel-select');
+            if (!btnToggle || !btnDel || !btnCancel) return;
+            if (mediaSelectMode) {
+                btnToggle.classList.add('hidden');
+                btnDel.classList.remove('hidden');
+                btnCancel.classList.remove('hidden');
+                btnDel.innerText = `ลบที่เลือก (${selectedMediaPaths.size} รูป)`;
+                btnDel.disabled = selectedMediaPaths.size === 0;
+                btnDel.className = selectedMediaPaths.size > 0
+                    ? 'px-3 py-1 rounded-lg text-xs font-medium bg-rose-600 hover:bg-rose-500 text-white'
+                    : 'px-3 py-1 rounded-lg text-xs font-medium bg-gray-700 text-gray-400 cursor-not-allowed';
+            } else {
+                btnToggle.classList.remove('hidden');
+                btnDel.classList.add('hidden');
+                btnCancel.classList.add('hidden');
+            }
+        }
+
+        function toggleMediaSelectMode(forceVal) {
+            mediaSelectMode = (typeof forceVal === 'boolean') ? forceVal : !mediaSelectMode;
+            if (!mediaSelectMode) selectedMediaPaths.clear();
+            updateSelectModeButtons();
+            renderGifLibrary();
+        }
+
+        async function deleteSelectedMedia() {
+            const list = Array.from(selectedMediaPaths);
+            if (list.length === 0) return;
+            if (!confirm(`ต้องการลบภาพที่เลือกทั้งหมด ${list.length} รูปออกจาก SD Card ใช่หรือไม่?`)) return;
+            try {
+                const resp = await fetch('/api/gifs/delete_batch', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ sd_paths: list })
+                });
+                if (resp.ok) {
+                    showGifStatus(`ลบภาพที่เลือก ${list.length} รูปเรียบร้อย`, 'text-gray-300');
+                    toggleMediaSelectMode(false);
+                    await fetchDisplayState();
+                    await fetchGifLibrary();
+                }
+            } catch (err) {
+                showGifStatus('ลบภาพไม่สำเร็จ: ' + err, 'text-rose-300');
+            }
+        }
+
+        function folderBadgeMeta(folder) {
+            if (folder === 'cold') return { label: 'หนาว (/cold)', cls: 'bg-sky-500/20 text-sky-300 border-sky-500/30' };
+            if (folder === 'comfy') return { label: 'สบาย (/comfy)', cls: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30' };
+            if (folder === 'hot') return { label: 'ร้อน (/hot)', cls: 'bg-amber-500/20 text-amber-300 border-amber-500/30' };
+            return { label: 'คลังเดิม', cls: 'bg-gray-700/60 text-gray-300 border-gray-600/50' };
+        }
+
+        function renderGifLibrary() {
+            updateMediaTabCounts();
+            updateSelectModeButtons();
+            const box = document.getElementById('gif-library-list');
+            box.innerHTML = '';
+            const filtered = currentGifItems.filter(item => {
+                if (activeMediaFolderFilter === 'all') return true;
+                if (activeMediaFolderFilter === 'gifs') return item.folder === 'gifs' || item.folder === 'root';
+                return item.folder === activeMediaFolderFilter;
+            });
+            if (filtered.length === 0) {
+                box.innerHTML = '<div class="col-span-full text-xs text-gray-500">ยังไม่มีภาพในหมวดนี้ (เลือกไฟล์ด้านบนเพื่อปรับภาพและอัปโหลดได้เลย)</div>';
+                return;
+            }
+            for (const item of filtered) {
+                const isChecked = selectedMediaPaths.has(item.sd_path);
+                const card = document.createElement('div');
+                card.className = 'bg-gray-900/70 rounded-xl p-2 flex flex-col justify-between gap-2 border ' +
+                    (mediaSelectMode && isChecked ? 'border-rose-400 ring-1 ring-rose-400/50' : 'border-gray-700/70');
+                if (mediaSelectMode) {
+                    card.style.cursor = 'pointer';
+                    card.onclick = () => {
+                        if (selectedMediaPaths.has(item.sd_path)) selectedMediaPaths.delete(item.sd_path);
+                        else selectedMediaPaths.add(item.sd_path);
+                        renderGifLibrary();
+                    };
+                }
+
+                const thumb = document.createElement('div');
+                thumb.className = 'h-24 rounded-lg bg-gray-800/80 flex items-center justify-center overflow-hidden relative';
+                const pUrl = previewUrlForItem(item);
+                if (pUrl) {
+                    const img = document.createElement('img');
+                    img.src = pUrl;
+                    img.className = 'max-h-24 max-w-full object-contain';
+                    thumb.appendChild(img);
+                } else {
+                    const sp = document.createElement('span');
+                    sp.className = 'text-[11px] text-gray-500 text-center px-1';
+                    sp.innerText = 'SD Card';
+                    thumb.appendChild(sp);
+                }
+                const fMeta = folderBadgeMeta(item.folder);
+                const fBadge = document.createElement('span');
+                fBadge.className = 'absolute top-1 left-1 px-1.5 py-0.5 rounded text-[9px] border ' + fMeta.cls;
+                fBadge.innerText = fMeta.label;
+                thumb.appendChild(fBadge);
+
+                if (mediaSelectMode) {
+                    const chk = document.createElement('input');
+                    chk.type = 'checkbox';
+                    chk.checked = isChecked;
+                    chk.className = 'absolute top-1.5 right-1.5 w-4 h-4 rounded accent-rose-500 pointer-events-none';
+                    thumb.appendChild(chk);
+                }
+                card.appendChild(thumb);
+
+                const info = document.createElement('div');
+                info.className = 'space-y-0.5';
+                const nameEl = document.createElement('div');
+                nameEl.className = 'text-xs text-gray-200 font-medium truncate';
+                nameEl.title = item.display_name + ' (' + item.sd_path + ')';
+                nameEl.innerText = item.display_name;
+                info.appendChild(nameEl);
+
+                const metaEl = document.createElement('div');
+                metaEl.className = 'text-[10px] ' + (item.oversized ? 'text-amber-400' : 'text-gray-500');
+                const kb = Math.max(1, Math.round(item.size_bytes / 1024));
+                const dimText = item.width ? `${item.width}x${item.height} · ` : '';
+                metaEl.innerText = `${dimText}${kb} KB` + (item.oversized ? ' (เกินกรอบ)' : '');
+                info.appendChild(metaEl);
+                card.appendChild(info);
+
+                if (!mediaSelectMode) {
+                    const delBtn = document.createElement('button');
+                    delBtn.className = 'w-full py-1 rounded-md bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 text-[11px] transition-colors';
+                    delBtn.innerText = 'ลบ';
+                    delBtn.onclick = () => deleteGifFile(item.sd_path, item.display_name);
+                    card.appendChild(delBtn);
+                }
+
+                box.appendChild(card);
+            }
+        }
+
+        function showGifStatus(msg, colorClass) {
+            const el = document.getElementById('gif-upload-status');
+            el.innerText = msg;
+            el.className = 'text-xs ' + (colorClass || 'text-gray-300');
+            el.classList.remove('hidden');
+        }
+
+        async function fetchGifLibrary() {
+            try {
+                const response = await fetch('/api/gifs');
+                if (!response.ok) return;
+                const data = await response.json();
+                currentGifItems = data.items || [];
+                syncMoodSelectors();
+                renderGifLibrary();
+            } catch (error) {
+                console.error("Error fetching GIF library:", error);
+            }
+        }
+
+        async function assignMoodGif(field, sdPath) {
+            const payload = {};
+            payload[field] = sdPath;
+            await updateDisplay(payload);
+            showGifStatus(`เปลี่ยนภาพสถานะเป็น ${sdPath} เรียบร้อย`, 'text-emerald-300');
+        }
+
+        const ZONE1_W = 168;
+        const ZONE1_H = 216;
+        const CROP_VIEW_W = 252;
+        const CROP_VIEW_H = 324;
+        let cropQueue = [];
+        let cropQueueTotal = 0;
+        let cropImg = null;
+        let cropCurrentFile = null;
+        let cropFitMode = 'fill';
+        let cropZoom = 1.0;
+        let cropOffsetX = 0;
+        let cropOffsetY = 0;
+        let cropDragging = false;
+        let cropDragStartX = 0;
+        let cropDragStartY = 0;
+
+        async function uploadRawMediaBlob(blob, fileName, folder) {
+            const resp = await fetch(`/api/gifs/upload?folder=${encodeURIComponent(folder)}`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/octet-stream',
+                    'X-File-Name': encodeURIComponent(fileName)
+                },
+                body: blob
+            });
+            if (!resp.ok) {
+                throw new Error(await resp.text());
+            }
+            return await resp.json();
+        }
+
+        async function handleMediaUploadSelection() {
+            const input = document.getElementById('gif-file-input');
+            const btn = document.getElementById('btn-upload-gif');
+            const folder = document.getElementById('upload-target-folder').value;
+            if (!input.files || input.files.length === 0) {
+                showGifStatus('กรุณาเลือกไฟล์ภาพ (.jpg, .png, .webp, .gif) ก่อน', 'text-amber-300');
+                return;
+            }
+
+            const gifFiles = [];
+            const staticFiles = [];
+            for (const f of input.files) {
+                const lower = f.name.toLowerCase();
+                if (lower.endsWith('.gif')) {
+                    gifFiles.push(f);
+                } else if (lower.endsWith('.jpg') || lower.endsWith('.jpeg') || lower.endsWith('.png') || lower.endsWith('.webp')) {
+                    staticFiles.push(f);
+                }
+            }
+
+            if (gifFiles.length === 0 && staticFiles.length === 0) {
+                showGifStatus('รองรับเฉพาะไฟล์ .jpg, .png, .webp และ .gif เท่านั้น', 'text-rose-300');
+                return;
+            }
+
+            if (gifFiles.length > 0) {
+                btn.disabled = true;
+                btn.innerText = 'กำลังส่ง...';
+                try {
+                    for (const gf of gifFiles) {
+                        showGifStatus(`กำลังส่ง GIF "${gf.name}" ไปยังชุด /${folder}...`, 'text-sky-300');
+                        await uploadRawMediaBlob(gf, gf.name, folder);
+                    }
+                    showGifStatus(`อัปโหลด GIF ${gifFiles.length} ไฟล์เข้าชุด /${folder} สำเร็จ`, 'text-emerald-300');
+                    await fetchGifLibrary();
+                } catch (err) {
+                    showGifStatus('อัปโหลดไม่สำเร็จ: ' + err.message, 'text-rose-300');
+                } finally {
+                    btn.disabled = false;
+                    btn.innerText = 'ปรับภาพ / อัปโหลดขึ้นบอร์ด';
+                }
+            }
+
+            if (staticFiles.length > 0) {
+                cropQueue = staticFiles;
+                cropQueueTotal = staticFiles.length;
+                document.getElementById('crop-folder-select').value = folder;
+                openNextCropItem();
+            } else {
+                input.value = '';
+            }
+        }
+
+        function computeBaseScale(img, mode) {
+            const sx = CROP_VIEW_W / img.width;
+            const sy = CROP_VIEW_H / img.height;
+            return mode === 'fit' ? Math.min(sx, sy) : Math.max(sx, sy);
+        }
+
+        function resetCropTransform() {
+            if (!cropImg) return;
+            cropZoom = 1.0;
+            cropOffsetX = 0;
+            cropOffsetY = 0;
+            const slider = document.getElementById('crop-zoom-slider');
+            if (slider) slider.value = '1.0';
+            renderCropCanvas();
+        }
+
+        function setCropFitMode(mode) {
+            cropFitMode = mode;
+            const btnFill = document.getElementById('btn-crop-fill');
+            const btnFit = document.getElementById('btn-crop-fit');
+            btnFill.className = mode === 'fill'
+                ? 'px-2.5 py-2 rounded-lg text-xs font-medium border border-sky-400 bg-sky-500/20 text-sky-200'
+                : 'px-2.5 py-2 rounded-lg text-xs font-medium border border-gray-700 bg-gray-800 text-gray-300';
+            btnFit.className = mode === 'fit'
+                ? 'px-2.5 py-2 rounded-lg text-xs font-medium border border-sky-400 bg-sky-500/20 text-sky-200'
+                : 'px-2.5 py-2 rounded-lg text-xs font-medium border border-gray-700 bg-gray-800 text-gray-300';
+            resetCropTransform();
+        }
+
+        function renderCropToTargetCanvas(targetCanvas, w, h, img, zoom, ox, oy, mode) {
+            const ctx = targetCanvas.getContext('2d');
+            ctx.fillStyle = '#1E293B';
+            ctx.fillRect(0, 0, w, h);
+            if (!img) return;
+            const ratio = w / CROP_VIEW_W;
+            const baseScale = computeBaseScale(img, mode);
+            const drawW = img.width * baseScale * zoom * ratio;
+            const drawH = img.height * baseScale * zoom * ratio;
+            const dx = (w - drawW) / 2 + ox * ratio;
+            const dy = (h - drawH) / 2 + oy * ratio;
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(img, dx, dy, drawW, drawH);
+        }
+
+        function renderCropCanvas() {
+            const canvas = document.getElementById('crop-canvas');
+            const prev = document.getElementById('crop-preview-168');
+            const zLabel = document.getElementById('crop-zoom-label');
+            if (zLabel) zLabel.innerText = Math.round(cropZoom * 100) + '%';
+            renderCropToTargetCanvas(canvas, CROP_VIEW_W, CROP_VIEW_H, cropImg, cropZoom, cropOffsetX, cropOffsetY, cropFitMode);
+            renderCropToTargetCanvas(prev, ZONE1_W, ZONE1_H, cropImg, cropZoom, cropOffsetX, cropOffsetY, cropFitMode);
+        }
+
+        function loadImageFromFile(file) {
+            return new Promise((resolve, reject) => {
+                const url = URL.createObjectURL(file);
+                const img = new Image();
+                img.onload = () => {
+                    URL.revokeObjectURL(url);
+                    resolve(img);
+                };
+                img.onerror = (e) => {
+                    URL.revokeObjectURL(url);
+                    reject(e);
+                };
+                img.src = url;
+            });
+        }
+
+        async function openNextCropItem() {
+            if (cropQueue.length === 0) {
+                closeCropModal(true);
+                return;
+            }
+            cropCurrentFile = cropQueue.shift();
+            const doneCount = cropQueueTotal - cropQueue.length;
+            const lbl = document.getElementById('crop-queue-label');
+            lbl.innerText = cropQueueTotal > 1
+                ? `ภาพที่ ${doneCount} / ${cropQueueTotal}: "${cropCurrentFile.name}" (สัดส่วน 7:9 · 168×216 px)`
+                : `"${cropCurrentFile.name}" — สัดส่วนพอดีจอ: 7:9 (168 × 216 px)`;
+
+            const batchBtn = document.getElementById('btn-crop-batch');
+            const skipBtn = document.getElementById('btn-crop-skip');
+            if (cropQueue.length > 0) {
+                batchBtn.classList.remove('hidden');
+                batchBtn.innerText = `อัปโหลดที่เหลือ (${cropQueue.length + 1} รูป) อัตโนมัติ`;
+                skipBtn.classList.remove('hidden');
+            } else {
+                batchBtn.classList.add('hidden');
+                skipBtn.classList.add('hidden');
+            }
+
+            try {
+                cropImg = await loadImageFromFile(cropCurrentFile);
+                document.getElementById('crop-modal').classList.remove('hidden');
+                setCropFitMode('fill');
+            } catch (err) {
+                showGifStatus(`อ่านไฟล์ "${cropCurrentFile.name}" ไม่ได้`, 'text-rose-300');
+                await openNextCropItem();
+            }
+        }
+
+        function closeCropModal(clearInput) {
+            document.getElementById('crop-modal').classList.add('hidden');
+            cropQueue = [];
+            cropImg = null;
+            cropCurrentFile = null;
+            if (clearInput) {
+                document.getElementById('gif-file-input').value = '';
+            }
+        }
+
+        function skipCurrentCropItem() {
+            openNextCropItem();
+        }
+
+        function exportJpegBlobFromImage(img, zoom, ox, oy, mode) {
+            return new Promise((resolve) => {
+                const off = document.createElement('canvas');
+                off.width = ZONE1_W;
+                off.height = ZONE1_H;
+                renderCropToTargetCanvas(off, ZONE1_W, ZONE1_H, img, zoom, ox, oy, mode);
+                off.toBlob(blob => resolve(blob), 'image/jpeg', 0.92);
+            });
+        }
+
+        async function confirmCropAndUpload() {
+            if (!cropImg || !cropCurrentFile) return;
+            const btn = document.getElementById('btn-crop-confirm');
+            const folder = document.getElementById('crop-folder-select').value;
+            btn.disabled = true;
+            btn.innerText = 'กำลังอัปโหลด...';
+            try {
+                const blob = await exportJpegBlobFromImage(cropImg, cropZoom, cropOffsetX, cropOffsetY, cropFitMode);
+                const outName = cropCurrentFile.name.replace(/\.[^.]+$/, '') + '.jpg';
+                const item = await uploadRawMediaBlob(blob, outName, folder);
+                showGifStatus(`อัปโหลด "${item.display_name}" (168×216) เข้าชุด /${folder} สำเร็จ!`, 'text-emerald-300');
+                await fetchGifLibrary();
+                await openNextCropItem();
+            } catch (err) {
+                showGifStatus('อัปโหลดไม่สำเร็จ: ' + err.message, 'text-rose-300');
+            } finally {
+                btn.disabled = false;
+                btn.innerText = 'ครอป & อัปโหลดขึ้นบอร์ด';
+            }
+        }
+
+        async function autoUploadRemainingQueue() {
+            const btn = document.getElementById('btn-crop-batch');
+            const folder = document.getElementById('crop-folder-select').value;
+            const files = [];
+            if (cropCurrentFile) files.push(cropCurrentFile);
+            while (cropQueue.length > 0) files.push(cropQueue.shift());
+
+            btn.disabled = true;
+            try {
+                let uploaded = 0;
+                for (const f of files) {
+                    const img = await loadImageFromFile(f);
+                    const blob = await exportJpegBlobFromImage(img, 1.0, 0, 0, cropFitMode);
+                    const outName = f.name.replace(/\.[^.]+$/, '') + '.jpg';
+                    showGifStatus(`กำลังอัปโหลดอัตโนมัติ ${uploaded + 1}/${files.length}: "${outName}"...`, 'text-sky-300');
+                    await uploadRawMediaBlob(blob, outName, folder);
+                    uploaded++;
+                }
+                showGifStatus(`อัปโหลดสำเร็จทั้งหมด ${uploaded} รูปเข้าชุด /${folder}`, 'text-emerald-300');
+                await fetchGifLibrary();
+                closeCropModal(true);
+            } catch (err) {
+                showGifStatus('อัปโหลดไม่สำเร็จ: ' + err.message, 'text-rose-300');
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        (function initCropperEvents() {
+            const canvas = document.getElementById('crop-canvas');
+            const slider = document.getElementById('crop-zoom-slider');
+            if (!canvas || !slider) return;
+
+            canvas.addEventListener('pointerdown', (e) => {
+                cropDragging = true;
+                cropDragStartX = e.clientX - cropOffsetX;
+                cropDragStartY = e.clientY - cropOffsetY;
+                canvas.setPointerCapture(e.pointerId);
+            });
+            canvas.addEventListener('pointermove', (e) => {
+                if (!cropDragging) return;
+                cropOffsetX = e.clientX - cropDragStartX;
+                cropOffsetY = e.clientY - cropDragStartY;
+                renderCropCanvas();
+            });
+            canvas.addEventListener('pointerup', () => { cropDragging = false; });
+            canvas.addEventListener('pointercancel', () => { cropDragging = false; });
+            canvas.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                const delta = e.deltaY < 0 ? 0.08 : -0.08;
+                cropZoom = Math.max(0.4, Math.min(4.0, cropZoom + delta));
+                slider.value = cropZoom.toFixed(2);
+                renderCropCanvas();
+            }, { passive: false });
+
+            slider.addEventListener('input', () => {
+                cropZoom = parseFloat(slider.value) || 1.0;
+                renderCropCanvas();
+            });
+        })();
+
+        async function deleteGifFile(sdPath, displayName) {
+            if (!confirm(`ต้องการลบ "${displayName}" ออกจาก SD Card ของบอร์ดใช่หรือไม่?`)) return;
+            try {
+                const resp = await fetch('/api/gifs/delete', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ sd_path: sdPath })
+                });
+                if (resp.ok) {
+                    showGifStatus(`ลบ "${displayName}" เรียบร้อย`, 'text-gray-300');
+                    await fetchDisplayState();
+                    await fetchGifLibrary();
+                }
+            } catch (err) {
+                showGifStatus('ลบไฟล์ไม่สำเร็จ: ' + err, 'text-rose-300');
+            }
+        }
+
+        async function fetchDisplayState() {
+            try {
+                const response = await fetch('/api/display');
+                if (!response.ok) return;
+                const state = await response.json();
+                renderDisplayState(state);
+            } catch (error) {
+                console.error("Error fetching display state:", error);
+            }
+        }
+
+        async function updateDisplay(payload) {
+            try {
+                const response = await fetch('/api/display', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                if (!response.ok) return;
+                const state = await response.json();
+                renderDisplayState(state);
+            } catch (error) {
+                console.error("Error updating display:", error);
+            }
+        }
+
+        function setDisplayMode(mode) {
+            updateDisplay({ mode });
+        }
+
+        (function initDisplayControls() {
+            const slider = document.getElementById('brightness-slider');
+            const valLabel = document.getElementById('brightness-value');
+            slider.addEventListener('pointerdown', () => { isDraggingBrightness = true; });
+            window.addEventListener('pointerup', () => { isDraggingBrightness = false; });
+
+            slider.addEventListener('input', () => {
+                const val = parseInt(slider.value, 10);
+                valLabel.innerText = val + '%';
+                clearTimeout(brightnessTimer);
+                brightnessTimer = setTimeout(() => {
+                    updateDisplay({ brightness: val });
+                }, 120);
+            });
+
+            slider.addEventListener('change', () => {
+                isDraggingBrightness = false;
+                clearTimeout(brightnessTimer);
+                updateDisplay({ brightness: parseInt(slider.value, 10) });
+            });
+        })();
+
+        // ดึงข้อมูลครั้งแรกทันที
+        switchMainTab(activeMainTab);
+        fetchData();
+        fetchCurrent();
+        fetchStats();
+        fetchDisplayState().then(fetchGifLibrary);
+        
+        // ตั้งเวลาดึงข้อมูลกราฟและสถิติอัตโนมัติทุกๆ 60 วินาที
+        setInterval(() => {
+            fetchData();
+            fetchStats();
+        }, 60000);
+
+        // ซิงค์สถานะบอร์ด, หน้าจอ และค่าเฉลี่ยปัจจุบันทุกๆ 5 วินาที
+        setInterval(() => {
+            fetchDisplayState();
+            fetchCurrent();
+            if (activeMainTab === 'board') {
+                fetchBoardHealth();
+            }
+        }, 5000);
+    </script>
+</body>
+</html>
