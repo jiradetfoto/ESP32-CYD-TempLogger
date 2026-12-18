@@ -310,20 +310,97 @@
                 </div>
             </div>
 
+            <!-- Primary Display Media Mode & Per-Mood Selector Card -->
+            <div class="bg-gray-800/40 p-4 rounded-xl border border-gray-700/50 space-y-4">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                    <div>
+                        <div class="text-sm font-semibold text-white">รูปแบบภาพที่แสดงบนจอ ESP32</div>
+                        <div class="text-xs text-gray-400">สลับใช้สไลด์โชว์รูปภาพ, GIF มาตรฐานระบบ หรือ GIF ที่อัปโหลดได้ทันทีโดยไม่ต้องลบรูปเดิม</div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button id="btn-preset-folder" onclick="applyGlobalMediaPreset('folder')"
+                            class="px-3 py-1.5 rounded-lg text-xs font-medium border border-gray-700 bg-gray-900/70 text-gray-300 hover:border-sky-400 hover:text-white transition-colors">
+                            📂 ใช้ชุดสไลด์โชว์โฟลเดอร์ (ทุกหมวด)
+                        </button>
+                        <button id="btn-preset-default-gif" onclick="applyGlobalMediaPreset('default_gif')"
+                            class="px-3 py-1.5 rounded-lg text-xs font-medium border border-gray-700 bg-gray-900/70 text-gray-300 hover:border-purple-400 hover:text-white transition-colors">
+                            ⭐ ใช้ GIF มาตรฐานระบบ (ทุกหมวด)
+                        </button>
+                    </div>
+                </div>
+
+                <div id="fw-folder-mode-notice" class="hidden px-3 py-2 rounded-lg bg-amber-500/15 border border-amber-500/40 text-xs text-amber-200">
+                    หมายเหตุ: เฟิร์มแวร์บนบอร์ด ESP32 ยังเป็นเวอร์ชันเดิม — กรุณาอัปโหลดเฟิร์มแวร์ใหม่ผ่านสาย USB เพื่อให้การสลับโหมดบนหน้าจอบอร์ดทำงานสมบูรณ์
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="bg-gray-900/50 p-3.5 rounded-xl border border-sky-500/30 space-y-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-semibold text-sky-300">ตอน "หนาว" (&lt; cold_max)</span>
+                            <div class="flex items-center gap-1">
+                                <span id="badge-active-cold" class="hidden px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px]">กำลังแสดง</span>
+                                <span id="badge-mode-cold" class="px-1.5 py-0.5 rounded bg-gray-800 text-gray-300 border border-gray-700 text-[10px]">--</span>
+                            </div>
+                        </div>
+                        <div class="h-28 rounded-lg bg-gray-950/70 border border-gray-700/50 flex items-center justify-center overflow-hidden">
+                            <img id="preview-cold" class="max-h-24 max-w-full object-contain hidden" alt="Cold Preview">
+                            <span id="preview-cold-empty" class="text-xs text-gray-500">ไม่มีภาพตัวอย่างบน PC</span>
+                        </div>
+                        <select id="select-cold-source" onchange="onMoodSourceChange('cold', this.value)"
+                            class="w-full px-2.5 py-2 rounded-lg bg-gray-900 border border-gray-700 text-xs text-white focus:outline-none focus:border-sky-400"></select>
+                    </div>
+
+                    <div class="bg-gray-900/50 p-3.5 rounded-xl border border-emerald-500/30 space-y-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-semibold text-emerald-300">ตอน "สบาย"</span>
+                            <div class="flex items-center gap-1">
+                                <span id="badge-active-comfy" class="hidden px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px]">กำลังแสดง</span>
+                                <span id="badge-mode-comfy" class="px-1.5 py-0.5 rounded bg-gray-800 text-gray-300 border border-gray-700 text-[10px]">--</span>
+                            </div>
+                        </div>
+                        <div class="h-28 rounded-lg bg-gray-950/70 border border-gray-700/50 flex items-center justify-center overflow-hidden">
+                            <img id="preview-comfy" class="max-h-24 max-w-full object-contain hidden" alt="Comfy Preview">
+                            <span id="preview-comfy-empty" class="text-xs text-gray-500">ไม่มีภาพตัวอย่างบน PC</span>
+                        </div>
+                        <select id="select-comfy-source" onchange="onMoodSourceChange('comfy', this.value)"
+                            class="w-full px-2.5 py-2 rounded-lg bg-gray-900 border border-gray-700 text-xs text-white focus:outline-none focus:border-emerald-400"></select>
+                    </div>
+
+                    <div class="bg-gray-900/50 p-3.5 rounded-xl border border-amber-500/30 space-y-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-semibold text-amber-300">ตอน "ร้อน" (&gt; hot_min)</span>
+                            <div class="flex items-center gap-1">
+                                <span id="badge-active-hot" class="hidden px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px]">กำลังแสดง</span>
+                                <span id="badge-mode-hot" class="px-1.5 py-0.5 rounded bg-gray-800 text-gray-300 border border-gray-700 text-[10px]">--</span>
+                            </div>
+                        </div>
+                        <div class="h-28 rounded-lg bg-gray-950/70 border border-gray-700/50 flex items-center justify-center overflow-hidden">
+                            <img id="preview-hot" class="max-h-24 max-w-full object-contain hidden" alt="Hot Preview">
+                            <span id="preview-hot-empty" class="text-xs text-gray-500">ไม่มีภาพตัวอย่างบน PC</span>
+                        </div>
+                        <select id="select-hot-source" onchange="onMoodSourceChange('hot', this.value)"
+                            class="w-full px-2.5 py-2 rounded-lg bg-gray-900 border border-gray-700 text-xs text-white focus:outline-none focus:border-amber-400"></select>
+                    </div>
+                </div>
+            </div>
+
             <!-- Upload New Media (JPG/PNG/GIF) + Folder Gallery -->
             <div class="bg-gray-800/40 p-4 rounded-xl border border-gray-700/50 space-y-3">
                 <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                     <div>
-                        <div class="text-sm font-medium text-gray-200">อัปโหลดภาพ (JPG / PNG / WebP / GIF) ลง SD Card ผ่าน WiFi</div>
-                        <div class="text-xs text-gray-400">สัดส่วนพอดีจอ <span class="text-sky-300 font-medium">7:9 (168×216 px แนวตั้ง)</span> — ตั้งชื่อไฟล์อัตโนมัติตามหมวดหมู่ (<span class="text-emerald-300">หนาว_01, สบาย_01, ร้อน_01</span>)</div>
+                        <div class="text-sm font-medium text-gray-200">อัปโหลดภาพ &amp; GIF (JPG / PNG / WebP / GIF) ลง SD Card ผ่าน WiFi</div>
+                        <div class="text-xs text-gray-400">สัดส่วนพอดีจอ <span class="text-sky-300 font-medium">7:9 (168×216 px แนวตั้ง)</span> — ตั้งชื่อไฟล์อัตโนมัติตามหมวดหมู่ (<span class="text-emerald-300">หนาว_01, สบาย_01, ร้อน_01, GIF_01</span>)</div>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
                         <select id="upload-target-folder"
                             class="px-2.5 py-2 rounded-lg bg-gray-900 border border-gray-700 text-xs text-white focus:outline-none focus:border-sky-400">
-                            <option value="cold">ชุดภาพ "หนาว" (/cold)</option>
-                            <option value="comfy" selected>ชุดภาพ "สบาย" (/comfy)</option>
-                            <option value="hot">ชุดภาพ "ร้อน" (/hot)</option>
-                            <option value="gifs">คลังสำรอง (/gifs)</option>
+                            <option value="gifs">🎞️ เก็บเข้าคลัง GIF เดี่ยว (/gifs)</option>
+                            <option value="gifs:cold">🎞️ อัปโหลด GIF -&gt; ใช้แสดงตอน "หนาว" ทันที</option>
+                            <option value="gifs:comfy">🎞️ อัปโหลด GIF -&gt; ใช้แสดงตอน "สบาย" ทันที</option>
+                            <option value="gifs:hot">🎞️ อัปโหลด GIF -&gt; ใช้แสดงตอน "ร้อน" ทันที</option>
+                            <option value="cold">📂 เพิ่มเข้าชุดสไลด์โชว์ "หนาว" (/cold)</option>
+                            <option value="comfy" selected>📂 เพิ่มเข้าชุดสไลด์โชว์ "สบาย" (/comfy)</option>
+                            <option value="hot">📂 เพิ่มเข้าชุดสไลด์โชว์ "ร้อน" (/hot)</option>
                         </select>
                         <input id="gif-file-input" type="file" multiple accept=".gif,.jpg,.jpeg,.png,.webp,image/gif,image/jpeg,image/png,image/webp"
                             class="text-xs text-gray-300 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-600 file:text-white hover:file:bg-indigo-500 cursor-pointer">
@@ -339,10 +416,11 @@
                 <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
                     <div id="media-folder-tabs" class="flex flex-wrap gap-2">
                         <button onclick="setMediaFolderFilter('all')" data-folder-tab="all" class="px-3 py-1 rounded-full text-xs font-medium bg-sky-600 text-white">ทั้งหมด</button>
-                        <button onclick="setMediaFolderFilter('cold')" data-folder-tab="cold" class="px-3 py-1 rounded-full text-xs font-medium bg-gray-800 text-gray-300 border border-gray-700">หนาว (/cold)</button>
-                        <button onclick="setMediaFolderFilter('comfy')" data-folder-tab="comfy" class="px-3 py-1 rounded-full text-xs font-medium bg-gray-800 text-gray-300 border border-gray-700">สบาย (/comfy)</button>
-                        <button onclick="setMediaFolderFilter('hot')" data-folder-tab="hot" class="px-3 py-1 rounded-full text-xs font-medium bg-gray-800 text-gray-300 border border-gray-700">ร้อน (/hot)</button>
-                        <button onclick="setMediaFolderFilter('gifs')" data-folder-tab="gifs" class="px-3 py-1 rounded-full text-xs font-medium bg-gray-800 text-gray-300 border border-gray-700">คลังเดิม (/gifs)</button>
+                        <button onclick="setMediaFolderFilter('root')" data-folder-tab="root" class="px-3 py-1 rounded-full text-xs font-medium bg-gray-800 text-gray-300 border border-gray-700">⭐ GIF มาตรฐาน</button>
+                        <button onclick="setMediaFolderFilter('gifs')" data-folder-tab="gifs" class="px-3 py-1 rounded-full text-xs font-medium bg-gray-800 text-gray-300 border border-gray-700">🎞️ คลัง GIF</button>
+                        <button onclick="setMediaFolderFilter('cold')" data-folder-tab="cold" class="px-3 py-1 rounded-full text-xs font-medium bg-gray-800 text-gray-300 border border-gray-700">❄️ ชุดภาพหนาว</button>
+                        <button onclick="setMediaFolderFilter('comfy')" data-folder-tab="comfy" class="px-3 py-1 rounded-full text-xs font-medium bg-gray-800 text-gray-300 border border-gray-700">🌿 ชุดภาพสบาย</button>
+                        <button onclick="setMediaFolderFilter('hot')" data-folder-tab="hot" class="px-3 py-1 rounded-full text-xs font-medium bg-gray-800 text-gray-300 border border-gray-700">🔥 ชุดภาพร้อน</button>
                     </div>
                     <div class="flex items-center gap-2">
                         <button id="btn-toggle-select" onclick="toggleMediaSelectMode()"
@@ -362,44 +440,6 @@
 
                 <div id="gif-library-list" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-3 pt-2"></div>
             </div>
-
-            <!-- Collapsible Advanced Fallback: Legacy 3 Single-GIF Selectors -->
-            <details class="bg-gray-800/30 rounded-xl border border-gray-700/50 p-3">
-                <summary class="cursor-pointer text-xs text-gray-400 hover:text-gray-200 font-medium select-none">
-                    ตั้งค่าขั้นสูง: ภาพสำรองเมื่อโฟลเดอร์หมวดหมู่ยังว่าง (GIF เดี่ยว)
-                </summary>
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-3">
-                    <div class="bg-gray-800/40 p-4 rounded-xl border border-sky-500/30 space-y-2">
-                        <div class="text-xs font-semibold text-sky-300 uppercase">ภาพสำรองตอน "หนาว"</div>
-                        <div class="h-28 rounded-lg bg-gray-900/70 border border-gray-700/50 flex items-center justify-center overflow-hidden">
-                            <img id="preview-cold" class="max-h-24 max-w-full object-contain hidden" alt="Cold GIF">
-                            <span id="preview-cold-empty" class="text-xs text-gray-500">ไม่มีภาพตัวอย่างบน PC</span>
-                        </div>
-                        <select id="select-cold-gif" onchange="assignMoodGif('cold_gif', this.value)"
-                            class="w-full px-2.5 py-2 rounded-lg bg-gray-900 border border-gray-700 text-xs text-white focus:outline-none focus:border-sky-400"></select>
-                    </div>
-
-                    <div class="bg-gray-800/40 p-4 rounded-xl border border-emerald-500/30 space-y-2">
-                        <div class="text-xs font-semibold text-emerald-300 uppercase">ภาพสำรองตอน "สบาย"</div>
-                        <div class="h-28 rounded-lg bg-gray-900/70 border border-gray-700/50 flex items-center justify-center overflow-hidden">
-                            <img id="preview-comfy" class="max-h-24 max-w-full object-contain hidden" alt="Comfy GIF">
-                            <span id="preview-comfy-empty" class="text-xs text-gray-500">ไม่มีภาพตัวอย่างบน PC</span>
-                        </div>
-                        <select id="select-comfy-gif" onchange="assignMoodGif('comfy_gif', this.value)"
-                            class="w-full px-2.5 py-2 rounded-lg bg-gray-900 border border-gray-700 text-xs text-white focus:outline-none focus:border-emerald-400"></select>
-                    </div>
-
-                    <div class="bg-gray-800/40 p-4 rounded-xl border border-amber-500/30 space-y-2">
-                        <div class="text-xs font-semibold text-amber-300 uppercase">ภาพสำรองตอน "ร้อน"</div>
-                        <div class="h-28 rounded-lg bg-gray-900/70 border border-gray-700/50 flex items-center justify-center overflow-hidden">
-                            <img id="preview-hot" class="max-h-24 max-w-full object-contain hidden" alt="Hot GIF">
-                            <span id="preview-hot-empty" class="text-xs text-gray-500">ไม่มีภาพตัวอย่างบน PC</span>
-                        </div>
-                        <select id="select-hot-gif" onchange="assignMoodGif('hot_gif', this.value)"
-                            class="w-full px-2.5 py-2 rounded-lg bg-gray-900 border border-gray-700 text-xs text-white focus:outline-none focus:border-amber-400"></select>
-                    </div>
-                </div>
-            </details>
         </div>
 
         </div> <!-- END panel-board -->
@@ -434,10 +474,13 @@
                         <label class="block text-xs text-gray-300 font-medium mb-1">บันทึกเข้าชุดภาพ</label>
                         <select id="crop-folder-select"
                             class="w-full px-3 py-2 rounded-lg bg-gray-800 border border-gray-700 text-xs text-white focus:outline-none focus:border-sky-400">
-                            <option value="cold">ชุดภาพ "หนาว" (/cold)</option>
-                            <option value="comfy">ชุดภาพ "สบาย" (/comfy)</option>
-                            <option value="hot">ชุดภาพ "ร้อน" (/hot)</option>
-                            <option value="gifs">คลังสำรอง (/gifs)</option>
+                            <option value="cold">📂 ชุดสไลด์โชว์ "หนาว" (/cold)</option>
+                            <option value="comfy">📂 ชุดสไลด์โชว์ "สบาย" (/comfy)</option>
+                            <option value="hot">📂 ชุดสไลด์โชว์ "ร้อน" (/hot)</option>
+                            <option value="gifs">🎞️ คลังภาพเดี่ยว (/gifs)</option>
+                            <option value="gifs:cold">🎞️ คลัง (/gifs) -> ใช้แสดงตอน "หนาว" ทันที</option>
+                            <option value="gifs:comfy">🎞️ คลัง (/gifs) -> ใช้แสดงตอน "สบาย" ทันที</option>
+                            <option value="gifs:hot">🎞️ คลัง (/gifs) -> ใช้แสดงตอน "ร้อน" ทันที</option>
                         </select>
                     </div>
 
@@ -908,6 +951,17 @@
                 qEl.className = pending > 0
                     ? 'px-2.5 py-1 rounded-lg bg-indigo-500/15 text-indigo-300 border border-indigo-500/30'
                     : 'px-2.5 py-1 rounded-lg bg-gray-800/70 text-gray-300 border border-gray-700/60';
+
+                boardActiveMood = st.active_mood || null;
+                const fwNotice = document.getElementById('fw-folder-mode-notice');
+                if (fwNotice) {
+                    if ('comfy_use_folder' in st) {
+                        fwNotice.classList.add('hidden');
+                    } else {
+                        fwNotice.classList.remove('hidden');
+                    }
+                }
+                syncMoodSelectors();
             } catch (e) {
                 console.error('Error fetching board health:', e);
             }
@@ -974,6 +1028,7 @@
         }
 
         let currentBoardState = null;
+        let boardActiveMood = null;
         let currentGifItems = [];
         let thresholdsInitialized = false;
         let lastKnownOfflineSyncAt = null;
@@ -1092,19 +1147,28 @@
 
         function previewUrlForItem(item) {
             if (!item || !item.has_preview) return null;
-            const base = item.sd_path.split('/').pop();
-            return '/api/gifs/preview?name=' + encodeURIComponent(base);
+            return '/api/gifs/preview?path=' + encodeURIComponent(item.sd_path);
         }
 
         function setPreviewImage(imgId, emptyId, sdPath) {
             const img = document.getElementById(imgId);
             const empty = document.getElementById(emptyId);
+            if (!img || !empty) return;
             const item = currentGifItems.find(x => x.sd_path === sdPath);
-            const url = previewUrlForItem(item);
+            const url = item
+                ? previewUrlForItem(item)
+                : (sdPath ? '/api/gifs/preview?path=' + encodeURIComponent(sdPath) : null);
             if (url) {
+                img.onerror = () => {
+                    img.classList.add('hidden');
+                    img.removeAttribute('src');
+                    empty.classList.remove('hidden');
+                };
+                img.onload = () => {
+                    img.classList.remove('hidden');
+                    empty.classList.add('hidden');
+                };
                 img.src = url;
-                img.classList.remove('hidden');
-                empty.classList.add('hidden');
             } else {
                 img.classList.add('hidden');
                 img.removeAttribute('src');
@@ -1112,53 +1176,250 @@
             }
         }
 
+        function defaultRootGifMeta(sdPath) {
+            if (sdPath === '/cold.gif') return 'GIF มาตรฐาน (หนาว)';
+            if (sdPath === '/comfy.gif') return 'GIF มาตรฐาน (สบาย)';
+            if (sdPath === '/hot.gif') return 'GIF มาตรฐาน (ร้อน)';
+            return sdPath;
+        }
+
         function syncMoodSelectors() {
             if (!currentBoardState) return;
+
+            const allUseFolder = Boolean(currentBoardState.cold_use_folder)
+                && Boolean(currentBoardState.comfy_use_folder)
+                && Boolean(currentBoardState.hot_use_folder);
+            const allDefaultGif = !currentBoardState.cold_use_folder
+                && !currentBoardState.comfy_use_folder
+                && !currentBoardState.hot_use_folder
+                && currentBoardState.cold_gif === '/cold.gif'
+                && currentBoardState.comfy_gif === '/comfy.gif'
+                && currentBoardState.hot_gif === '/hot.gif';
+
+            const btnFolder = document.getElementById('btn-preset-folder');
+            const btnDefault = document.getElementById('btn-preset-default-gif');
+            if (btnFolder) {
+                btnFolder.className = allUseFolder
+                    ? 'px-3 py-1.5 rounded-lg text-xs font-medium border border-sky-400 bg-sky-500/20 text-sky-200 ring-1 ring-sky-400/40 transition-colors'
+                    : 'px-3 py-1.5 rounded-lg text-xs font-medium border border-gray-700 bg-gray-900/70 text-gray-300 hover:border-sky-400 hover:text-white transition-colors';
+            }
+            if (btnDefault) {
+                btnDefault.className = allDefaultGif
+                    ? 'px-3 py-1.5 rounded-lg text-xs font-medium border border-purple-400 bg-purple-500/20 text-purple-200 ring-1 ring-purple-400/40 transition-colors'
+                    : 'px-3 py-1.5 rounded-lg text-xs font-medium border border-gray-700 bg-gray-900/70 text-gray-300 hover:border-purple-400 hover:text-white transition-colors';
+            }
+
             const slots = [
-                { sel: 'select-cold-gif', val: currentBoardState.cold_gif, img: 'preview-cold', empty: 'preview-cold-empty' },
-                { sel: 'select-comfy-gif', val: currentBoardState.comfy_gif, img: 'preview-comfy', empty: 'preview-comfy-empty' },
-                { sel: 'select-hot-gif', val: currentBoardState.hot_gif, img: 'preview-hot', empty: 'preview-hot-empty' }
+                {
+                    mood: 'cold',
+                    sel: 'select-cold-source',
+                    useFolder: currentBoardState.cold_use_folder !== false,
+                    val: currentBoardState.cold_gif || '/cold.gif',
+                    img: 'preview-cold',
+                    empty: 'preview-cold-empty',
+                    modeBadge: 'badge-mode-cold',
+                    activeBadge: 'badge-active-cold',
+                    defaultPath: '/cold.gif'
+                },
+                {
+                    mood: 'comfy',
+                    sel: 'select-comfy-source',
+                    useFolder: currentBoardState.comfy_use_folder !== false,
+                    val: currentBoardState.comfy_gif || '/comfy.gif',
+                    img: 'preview-comfy',
+                    empty: 'preview-comfy-empty',
+                    modeBadge: 'badge-mode-comfy',
+                    activeBadge: 'badge-active-comfy',
+                    defaultPath: '/comfy.gif'
+                },
+                {
+                    mood: 'hot',
+                    sel: 'select-hot-source',
+                    useFolder: currentBoardState.hot_use_folder !== false,
+                    val: currentBoardState.hot_gif || '/hot.gif',
+                    img: 'preview-hot',
+                    empty: 'preview-hot-empty',
+                    modeBadge: 'badge-mode-hot',
+                    activeBadge: 'badge-active-hot',
+                    defaultPath: '/hot.gif'
+                }
             ];
+
+            const rootItems = currentGifItems.filter(it => it.folder === 'root');
+            const customGifItems = currentGifItems.filter(it => it.folder === 'gifs');
+            const slideItems = currentGifItems.filter(it => it.folder === 'cold' || it.folder === 'comfy' || it.folder === 'hot');
 
             for (const s of slots) {
                 const el = document.getElementById(s.sel);
-                const opts = [];
-                const seen = new Set();
-                for (const item of currentGifItems) {
-                    seen.add(item.sd_path);
-                    const dim = item.width ? ` (${item.width}x${item.height})` : '';
-                    opts.push({ value: item.sd_path, label: `${item.display_name}${dim}` });
+                if (!el) continue;
+
+                const folderItems = currentGifItems.filter(it => it.folder === s.mood);
+                const folderCount = folderItems.length;
+
+                const actEl = document.getElementById(s.activeBadge);
+                if (actEl) {
+                    if (boardActiveMood === s.mood) actEl.classList.remove('hidden');
+                    else actEl.classList.add('hidden');
                 }
-                if (s.val && !seen.has(s.val)) {
-                    opts.unshift({ value: s.val, label: s.val });
+
+                const modeEl = document.getElementById(s.modeBadge);
+                if (modeEl) {
+                    if (s.useFolder && folderCount > 0) {
+                        modeEl.innerText = `สไลด์โชว์ ${folderCount} ภาพ`;
+                        modeEl.className = 'px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-200 border border-sky-400/30 text-[10px]';
+                    } else if (s.useFolder) {
+                        modeEl.innerText = 'โฟลเดอร์ว่าง (ใช้ GIF สำรอง)';
+                        modeEl.className = 'px-1.5 py-0.5 rounded bg-gray-800 text-gray-400 border border-gray-700 text-[10px]';
+                    } else if (s.val === '/cold.gif' || s.val === '/comfy.gif' || s.val === '/hot.gif') {
+                        modeEl.innerText = 'GIF มาตรฐานระบบ';
+                        modeEl.className = 'px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-200 border border-purple-400/30 text-[10px]';
+                    } else if (s.val.startsWith('/gifs/')) {
+                        modeEl.innerText = 'GIF ที่อัปโหลด';
+                        modeEl.className = 'px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-200 border border-indigo-400/30 text-[10px]';
+                    } else {
+                        modeEl.innerText = 'ภาพเดี่ยว';
+                        modeEl.className = 'px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-400/30 text-[10px]';
+                    }
                 }
 
                 el.innerHTML = '';
-                for (const o of opts) {
+
+                const folderOpt = document.createElement('option');
+                folderOpt.value = '__FOLDER__';
+                folderOpt.textContent = folderCount > 0
+                    ? `📂 สไลด์โชว์ชุดภาพใน /${s.mood} (มี ${folderCount} ไฟล์)`
+                    : `📂 สไลด์โชว์ /${s.mood} (ยังว่าง — ใช้ GIF สำรอง)`;
+                el.appendChild(folderOpt);
+
+                // Standard system GIFs optgroup (always ensure 3 standard defaults are available)
+                const stdGroup = document.createElement('optgroup');
+                stdGroup.label = '⭐ GIF มาตรฐานของระบบ';
+                const stdSeen = new Set();
+                const orderedDefaults = [s.defaultPath, '/cold.gif', '/comfy.gif', '/hot.gif'];
+                for (const defPath of orderedDefaults) {
+                    if (stdSeen.has(defPath)) continue;
+                    stdSeen.add(defPath);
+                    const found = rootItems.find(x => x.sd_path === defPath);
                     const opt = document.createElement('option');
-                    opt.value = o.value;
-                    opt.textContent = o.label;
-                    el.appendChild(opt);
+                    opt.value = defPath;
+                    opt.textContent = found ? found.display_name : defaultRootGifMeta(defPath);
+                    stdGroup.appendChild(opt);
                 }
-                el.value = s.val;
-                setPreviewImage(s.img, s.empty, s.val);
+                for (const item of rootItems) {
+                    if (stdSeen.has(item.sd_path)) continue;
+                    stdSeen.add(item.sd_path);
+                    const opt = document.createElement('option');
+                    opt.value = item.sd_path;
+                    opt.textContent = item.display_name;
+                    stdGroup.appendChild(opt);
+                }
+                el.appendChild(stdGroup);
+
+                if (customGifItems.length > 0) {
+                    const gifGroup = document.createElement('optgroup');
+                    gifGroup.label = '🎞️ คลัง GIF ที่อัปโหลด (/gifs)';
+                    for (const item of customGifItems) {
+                        stdSeen.add(item.sd_path);
+                        const dim = item.width ? ` (${item.width}x${item.height})` : '';
+                        const opt = document.createElement('option');
+                        opt.value = item.sd_path;
+                        opt.textContent = `${item.display_name}${dim}`;
+                        gifGroup.appendChild(opt);
+                    }
+                    el.appendChild(gifGroup);
+                }
+
+                if (slideItems.length > 0) {
+                    const slideGroup = document.createElement('optgroup');
+                    slideGroup.label = '🖼️ เลือกเฉพาะไฟล์เดี่ยวจากชุดสไลด์โชว์';
+                    for (const item of slideItems) {
+                        stdSeen.add(item.sd_path);
+                        const dim = item.width ? ` (${item.width}x${item.height})` : '';
+                        const opt = document.createElement('option');
+                        opt.value = item.sd_path;
+                        opt.textContent = `${item.display_name} (${item.sd_path})${dim}`;
+                        slideGroup.appendChild(opt);
+                    }
+                    el.appendChild(slideGroup);
+                }
+
+                if (!s.useFolder && s.val && !stdSeen.has(s.val)) {
+                    const missingOpt = document.createElement('option');
+                    missingOpt.value = s.val;
+                    missingOpt.textContent = s.val;
+                    el.appendChild(missingOpt);
+                }
+
+                el.value = s.useFolder ? '__FOLDER__' : s.val;
+
+                const previewPath = (s.useFolder && folderItems.length > 0)
+                    ? folderItems[0].sd_path
+                    : s.val;
+                setPreviewImage(s.img, s.empty, previewPath);
             }
         }
 
+        async function applyGlobalMediaPreset(preset) {
+            if (preset === 'folder') {
+                await updateDisplay({ cold_use_folder: true, comfy_use_folder: true, hot_use_folder: true });
+                showGifStatus('สลับทุกหมวดไปใช้ชุดสไลด์โชว์จากโฟลเดอร์ (/cold, /comfy, /hot) เรียบร้อย', 'text-sky-300');
+            } else if (preset === 'default_gif') {
+                await updateDisplay({
+                    cold_use_folder: false,
+                    comfy_use_folder: false,
+                    hot_use_folder: false,
+                    cold_gif: '/cold.gif',
+                    comfy_gif: '/comfy.gif',
+                    hot_gif: '/hot.gif'
+                });
+                showGifStatus('สลับทุกหมวดไปใช้ GIF มาตรฐานของระบบ (/cold.gif, /comfy.gif, /hot.gif) โดยไม่ลบรูปเดิมเรียบร้อย', 'text-purple-300');
+            }
+        }
+
+        async function onMoodSourceChange(mood, value) {
+            const labelMap = { cold: 'หนาว', comfy: 'สบาย', hot: 'ร้อน' };
+            const moodLabel = labelMap[mood] || mood;
+            if (value === '__FOLDER__') {
+                const payload = {};
+                payload[mood + '_use_folder'] = true;
+                await updateDisplay(payload);
+                showGifStatus(`ช่วง "${moodLabel}": เปิดโหมดสไลด์โชว์จากโฟลเดอร์ /${mood} เรียบร้อย`, 'text-sky-300');
+            } else {
+                const payload = {};
+                payload[mood + '_use_folder'] = false;
+                payload[mood + '_gif'] = value;
+                await updateDisplay(payload);
+                showGifStatus(`ช่วง "${moodLabel}": สลับไปใช้ ${value} เรียบร้อย (รูปใน /${mood} ยังอยู่ครบ)`, 'text-emerald-300');
+            }
+        }
+
+        async function assignSingleMediaToMood(mood, sdPath, displayName) {
+            const labelMap = { cold: 'หนาว', comfy: 'สบาย', hot: 'ร้อน' };
+            const moodLabel = labelMap[mood] || mood;
+            const payload = {};
+            payload[mood + '_use_folder'] = false;
+            payload[mood + '_gif'] = sdPath;
+            await updateDisplay(payload);
+            renderGifLibrary();
+            showGifStatus(`ตั้ง "${displayName}" เป็นภาพตอน "${moodLabel}" เรียบร้อย (ไม่ลบรูปในโฟลเดอร์)`, 'text-emerald-300');
+        }
+
         function updateMediaTabCounts() {
-            const counts = { all: currentGifItems.length, cold: 0, comfy: 0, hot: 0, gifs: 0 };
+            const counts = { all: currentGifItems.length, root: 0, gifs: 0, cold: 0, comfy: 0, hot: 0 };
             for (const item of currentGifItems) {
-                if (item.folder === 'cold') counts.cold++;
+                if (item.folder === 'root') counts.root++;
+                else if (item.folder === 'gifs') counts.gifs++;
+                else if (item.folder === 'cold') counts.cold++;
                 else if (item.folder === 'comfy') counts.comfy++;
                 else if (item.folder === 'hot') counts.hot++;
-                else counts.gifs++;
             }
             const labels = {
                 all: `ทั้งหมด (${counts.all})`,
-                cold: `หนาว (${counts.cold})`,
-                comfy: `สบาย (${counts.comfy})`,
-                hot: `ร้อน (${counts.hot})`,
-                gifs: `คลังเดิม (${counts.gifs})`
+                root: `⭐ GIF มาตรฐาน (${counts.root})`,
+                gifs: `🎞️ คลัง GIF (${counts.gifs})`,
+                cold: `❄️ ชุดภาพหนาว (${counts.cold})`,
+                comfy: `🌿 ชุดภาพสบาย (${counts.comfy})`,
+                hot: `🔥 ชุดภาพร้อน (${counts.hot})`
             };
             document.querySelectorAll('#media-folder-tabs [data-folder-tab]').forEach(btn => {
                 const key = btn.getAttribute('data-folder-tab');
@@ -1228,6 +1489,8 @@
         }
 
         function folderBadgeMeta(folder) {
+            if (folder === 'root') return { label: '⭐ มาตรฐานระบบ', cls: 'bg-purple-500/20 text-purple-200 border-purple-400/30' };
+            if (folder === 'gifs') return { label: '🎞️ คลัง GIF', cls: 'bg-indigo-500/20 text-indigo-200 border-indigo-400/30' };
             if (folder === 'cold') return { label: 'หนาว (/cold)', cls: 'bg-sky-500/20 text-sky-300 border-sky-500/30' };
             if (folder === 'comfy') return { label: 'สบาย (/comfy)', cls: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30' };
             if (folder === 'hot') return { label: 'ร้อน (/hot)', cls: 'bg-amber-500/20 text-amber-300 border-amber-500/30' };
@@ -1241,7 +1504,8 @@
             box.innerHTML = '';
             const filtered = currentGifItems.filter(item => {
                 if (activeMediaFolderFilter === 'all') return true;
-                if (activeMediaFolderFilter === 'gifs') return item.folder === 'gifs' || item.folder === 'root';
+                if (activeMediaFolderFilter === 'root') return item.folder === 'root';
+                if (activeMediaFolderFilter === 'gifs') return item.folder === 'gifs';
                 return item.folder === activeMediaFolderFilter;
             });
             if (filtered.length === 0) {
@@ -1249,11 +1513,12 @@
                 return;
             }
             for (const item of filtered) {
-                const isChecked = selectedMediaPaths.has(item.sd_path);
+                const isRoot = item.folder === 'root';
+                const isChecked = !isRoot && selectedMediaPaths.has(item.sd_path);
                 const card = document.createElement('div');
                 card.className = 'bg-gray-900/70 rounded-xl p-2 flex flex-col justify-between gap-2 border ' +
                     (mediaSelectMode && isChecked ? 'border-rose-400 ring-1 ring-rose-400/50' : 'border-gray-700/70');
-                if (mediaSelectMode) {
+                if (mediaSelectMode && !isRoot) {
                     card.style.cursor = 'pointer';
                     card.onclick = () => {
                         if (selectedMediaPaths.has(item.sd_path)) selectedMediaPaths.delete(item.sd_path);
@@ -1265,24 +1530,28 @@
                 const thumb = document.createElement('div');
                 thumb.className = 'h-24 rounded-lg bg-gray-800/80 flex items-center justify-center overflow-hidden relative';
                 const pUrl = previewUrlForItem(item);
+                const fallbackSpan = document.createElement('span');
+                fallbackSpan.className = 'text-[11px] text-gray-500 text-center px-1' + (pUrl ? ' hidden' : '');
+                fallbackSpan.innerText = 'SD Card';
                 if (pUrl) {
                     const img = document.createElement('img');
                     img.src = pUrl;
                     img.className = 'max-h-24 max-w-full object-contain';
+                    img.onerror = () => {
+                        img.classList.add('hidden');
+                        fallbackSpan.classList.remove('hidden');
+                    };
                     thumb.appendChild(img);
-                } else {
-                    const sp = document.createElement('span');
-                    sp.className = 'text-[11px] text-gray-500 text-center px-1';
-                    sp.innerText = 'SD Card';
-                    thumb.appendChild(sp);
                 }
+                thumb.appendChild(fallbackSpan);
+
                 const fMeta = folderBadgeMeta(item.folder);
                 const fBadge = document.createElement('span');
                 fBadge.className = 'absolute top-1 left-1 px-1.5 py-0.5 rounded text-[9px] border ' + fMeta.cls;
                 fBadge.innerText = fMeta.label;
                 thumb.appendChild(fBadge);
 
-                if (mediaSelectMode) {
+                if (mediaSelectMode && !isRoot) {
                     const chk = document.createElement('input');
                     chk.type = 'checkbox';
                     chk.checked = isChecked;
@@ -1308,11 +1577,45 @@
                 card.appendChild(info);
 
                 if (!mediaSelectMode) {
-                    const delBtn = document.createElement('button');
-                    delBtn.className = 'w-full py-1 rounded-md bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 text-[11px] transition-colors';
-                    delBtn.innerText = 'ลบ';
-                    delBtn.onclick = () => deleteGifFile(item.sd_path, item.display_name);
-                    card.appendChild(delBtn);
+                    const quickRow = document.createElement('div');
+                    quickRow.className = 'space-y-1';
+                    const qLabel = document.createElement('div');
+                    qLabel.className = 'text-[10px] text-gray-400';
+                    qLabel.innerText = 'ใช้แสดงเดี่ยว:';
+                    quickRow.appendChild(qLabel);
+
+                    const qBtns = document.createElement('div');
+                    qBtns.className = 'grid grid-cols-3 gap-1';
+                    const quickMoods = [
+                        { m: 'cold', text: 'หนาว', activeCls: 'bg-sky-500/30 text-sky-200 border-sky-400', idleCls: 'bg-gray-800/80 hover:bg-sky-500/20 text-sky-300 border-gray-700' },
+                        { m: 'comfy', text: 'สบาย', activeCls: 'bg-emerald-500/30 text-emerald-200 border-emerald-400', idleCls: 'bg-gray-800/80 hover:bg-emerald-500/20 text-emerald-300 border-gray-700' },
+                        { m: 'hot', text: 'ร้อน', activeCls: 'bg-amber-500/30 text-amber-200 border-amber-400', idleCls: 'bg-gray-800/80 hover:bg-amber-500/20 text-amber-300 border-gray-700' }
+                    ];
+                    for (const qm of quickMoods) {
+                        const isSelectedSingle = currentBoardState
+                            && currentBoardState[qm.m + '_use_folder'] === false
+                            && currentBoardState[qm.m + '_gif'] === item.sd_path;
+                        const qb = document.createElement('button');
+                        qb.className = 'py-0.5 rounded border text-[10px] font-medium transition-colors ' + (isSelectedSingle ? qm.activeCls : qm.idleCls);
+                        qb.innerText = qm.text;
+                        qb.onclick = () => assignSingleMediaToMood(qm.m, item.sd_path, item.display_name);
+                        qBtns.appendChild(qb);
+                    }
+                    quickRow.appendChild(qBtns);
+                    card.appendChild(quickRow);
+
+                    if (isRoot) {
+                        const lockLbl = document.createElement('div');
+                        lockLbl.className = 'w-full py-1 rounded-md bg-gray-800/70 text-gray-400 text-[10px] text-center border border-gray-700/50';
+                        lockLbl.innerText = 'ไฟล์มาตรฐานระบบ';
+                        card.appendChild(lockLbl);
+                    } else {
+                        const delBtn = document.createElement('button');
+                        delBtn.className = 'w-full py-1 rounded-md bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 text-[11px] transition-colors';
+                        delBtn.innerText = 'ลบ';
+                        delBtn.onclick = () => deleteGifFile(item.sd_path, item.display_name);
+                        card.appendChild(delBtn);
+                    }
                 }
 
                 box.appendChild(card);
@@ -1377,10 +1680,41 @@
             return await resp.json();
         }
 
+        function parseUploadTarget(raw) {
+            if (typeof raw === 'string' && raw.startsWith('gifs:')) {
+                const mood = raw.split(':')[1] || '';
+                if (mood === 'cold' || mood === 'comfy' || mood === 'hot') {
+                    return { folder: 'gifs', assignMood: mood, enableFolderMood: null };
+                }
+            }
+            if (raw === 'cold' || raw === 'comfy' || raw === 'hot') {
+                return { folder: raw, assignMood: null, enableFolderMood: raw };
+            }
+            return { folder: 'gifs', assignMood: null, enableFolderMood: null };
+        }
+
+        async function applyPostUploadDisplayTarget(target, lastItem) {
+            if (target.assignMood && lastItem && lastItem.sd_path) {
+                const payload = {};
+                payload[target.assignMood + '_use_folder'] = false;
+                payload[target.assignMood + '_gif'] = lastItem.sd_path;
+                await updateDisplay(payload);
+            } else if (
+                target.enableFolderMood
+                && currentBoardState
+                && currentBoardState[target.enableFolderMood + '_use_folder'] === false
+            ) {
+                const payload = {};
+                payload[target.enableFolderMood + '_use_folder'] = true;
+                await updateDisplay(payload);
+            }
+        }
+
         async function handleMediaUploadSelection() {
             const input = document.getElementById('gif-file-input');
             const btn = document.getElementById('btn-upload-gif');
-            const folder = document.getElementById('upload-target-folder').value;
+            const rawTarget = document.getElementById('upload-target-folder').value;
+            const target = parseUploadTarget(rawTarget);
             if (!input.files || input.files.length === 0) {
                 showGifStatus('กรุณาเลือกไฟล์ภาพ (.jpg, .png, .webp, .gif) ก่อน', 'text-amber-300');
                 return;
@@ -1406,11 +1740,17 @@
                 btn.disabled = true;
                 btn.innerText = 'กำลังส่ง...';
                 try {
+                    let lastUploaded = null;
                     for (const gf of gifFiles) {
-                        showGifStatus(`กำลังส่ง GIF "${gf.name}" ไปยังชุด /${folder}...`, 'text-sky-300');
-                        await uploadRawMediaBlob(gf, gf.name, folder);
+                        showGifStatus(`กำลังส่ง GIF "${gf.name}" ไปยังชุด /${target.folder}...`, 'text-sky-300');
+                        lastUploaded = await uploadRawMediaBlob(gf, gf.name, target.folder);
                     }
-                    showGifStatus(`อัปโหลด GIF ${gifFiles.length} ไฟล์เข้าชุด /${folder} สำเร็จ`, 'text-emerald-300');
+                    await applyPostUploadDisplayTarget(target, lastUploaded);
+                    if (target.assignMood && lastUploaded) {
+                        showGifStatus(`อัปโหลด "${lastUploaded.display_name}" และตั้งแสดงตอน "${target.assignMood}" ทันทีเรียบร้อย`, 'text-emerald-300');
+                    } else {
+                        showGifStatus(`อัปโหลด GIF ${gifFiles.length} ไฟล์เข้าชุด /${target.folder} สำเร็จ`, 'text-emerald-300');
+                    }
                     await fetchGifLibrary();
                 } catch (err) {
                     showGifStatus('อัปโหลดไม่สำเร็จ: ' + err.message, 'text-rose-300');
@@ -1423,7 +1763,7 @@
             if (staticFiles.length > 0) {
                 cropQueue = staticFiles;
                 cropQueueTotal = staticFiles.length;
-                document.getElementById('crop-folder-select').value = folder;
+                document.getElementById('crop-folder-select').value = rawTarget;
                 openNextCropItem();
             } else {
                 input.value = '';
@@ -1560,14 +1900,16 @@
         async function confirmCropAndUpload() {
             if (!cropImg || !cropCurrentFile) return;
             const btn = document.getElementById('btn-crop-confirm');
-            const folder = document.getElementById('crop-folder-select').value;
+            const rawTarget = document.getElementById('crop-folder-select').value;
+            const target = parseUploadTarget(rawTarget);
             btn.disabled = true;
             btn.innerText = 'กำลังอัปโหลด...';
             try {
                 const blob = await exportJpegBlobFromImage(cropImg, cropZoom, cropOffsetX, cropOffsetY, cropFitMode);
                 const outName = cropCurrentFile.name.replace(/\.[^.]+$/, '') + '.jpg';
-                const item = await uploadRawMediaBlob(blob, outName, folder);
-                showGifStatus(`อัปโหลด "${item.display_name}" (168×216) เข้าชุด /${folder} สำเร็จ!`, 'text-emerald-300');
+                const item = await uploadRawMediaBlob(blob, outName, target.folder);
+                await applyPostUploadDisplayTarget(target, item);
+                showGifStatus(`อัปโหลด "${item.display_name}" (168×216) เข้าชุด /${target.folder} สำเร็จ!`, 'text-emerald-300');
                 await fetchGifLibrary();
                 await openNextCropItem();
             } catch (err) {
@@ -1580,7 +1922,8 @@
 
         async function autoUploadRemainingQueue() {
             const btn = document.getElementById('btn-crop-batch');
-            const folder = document.getElementById('crop-folder-select').value;
+            const rawTarget = document.getElementById('crop-folder-select').value;
+            const target = parseUploadTarget(rawTarget);
             const files = [];
             if (cropCurrentFile) files.push(cropCurrentFile);
             while (cropQueue.length > 0) files.push(cropQueue.shift());
@@ -1588,15 +1931,17 @@
             btn.disabled = true;
             try {
                 let uploaded = 0;
+                let lastItem = null;
                 for (const f of files) {
                     const img = await loadImageFromFile(f);
                     const blob = await exportJpegBlobFromImage(img, 1.0, 0, 0, cropFitMode);
                     const outName = f.name.replace(/\.[^.]+$/, '') + '.jpg';
                     showGifStatus(`กำลังอัปโหลดอัตโนมัติ ${uploaded + 1}/${files.length}: "${outName}"...`, 'text-sky-300');
-                    await uploadRawMediaBlob(blob, outName, folder);
+                    lastItem = await uploadRawMediaBlob(blob, outName, target.folder);
                     uploaded++;
                 }
-                showGifStatus(`อัปโหลดสำเร็จทั้งหมด ${uploaded} รูปเข้าชุด /${folder}`, 'text-emerald-300');
+                await applyPostUploadDisplayTarget(target, lastItem);
+                showGifStatus(`อัปโหลดสำเร็จทั้งหมด ${uploaded} รูปเข้าชุด /${target.folder}`, 'text-emerald-300');
                 await fetchGifLibrary();
                 closeCropModal(true);
             } catch (err) {
@@ -1714,7 +2059,7 @@
         fetchData();
         fetchCurrent();
         fetchStats();
-        fetchDisplayState().then(fetchGifLibrary);
+        fetchDisplayState().then(fetchGifLibrary).then(fetchBoardHealth);
         
         // ตั้งเวลาดึงข้อมูลกราฟและสถิติอัตโนมัติทุกๆ 60 วินาที
         setInterval(() => {

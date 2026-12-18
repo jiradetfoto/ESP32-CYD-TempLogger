@@ -196,6 +196,9 @@ struct GifMetadata {
     size_bytes: u64,
 }
 
+fn default_true() -> bool {
+    true
+}
 fn default_brightness() -> u8 {
     DEFAULT_BRIGHTNESS
 }
@@ -236,6 +239,12 @@ struct PersistedDisplayConfig {
     comfy_gif: String,
     #[serde(default = "default_hot_gif")]
     hot_gif: String,
+    #[serde(default = "default_true")]
+    cold_use_folder: bool,
+    #[serde(default = "default_true")]
+    comfy_use_folder: bool,
+    #[serde(default = "default_true")]
+    hot_use_folder: bool,
     #[serde(default = "default_slide_sec")]
     slide_sec: u16,
     #[serde(default)]
@@ -261,6 +270,9 @@ impl Default for PersistedDisplayConfig {
             cold_gif: default_cold_gif(),
             comfy_gif: default_comfy_gif(),
             hot_gif: default_hot_gif(),
+            cold_use_folder: true,
+            comfy_use_folder: true,
+            hot_use_folder: true,
             slide_sec: default_slide_sec(),
             slide_shuffle: false,
             schedule_enabled: false,
@@ -286,6 +298,9 @@ struct DisplayState {
     cold_gif: String,
     comfy_gif: String,
     hot_gif: String,
+    cold_use_folder: bool,
+    comfy_use_folder: bool,
+    hot_use_folder: bool,
     slide_sec: u16,
     slide_shuffle: bool,
     schedule_enabled: bool,
@@ -326,6 +341,9 @@ impl BoardRuntime {
                 cold_gif: sanitize_gif_path(&cfg.cold_gif).unwrap_or_else(default_cold_gif),
                 comfy_gif: sanitize_gif_path(&cfg.comfy_gif).unwrap_or_else(default_comfy_gif),
                 hot_gif: sanitize_gif_path(&cfg.hot_gif).unwrap_or_else(default_hot_gif),
+                cold_use_folder: cfg.cold_use_folder,
+                comfy_use_folder: cfg.comfy_use_folder,
+                hot_use_folder: cfg.hot_use_folder,
                 slide_sec: cfg.slide_sec.clamp(3, 120),
                 slide_shuffle: cfg.slide_shuffle,
                 schedule_enabled: cfg.schedule_enabled,
@@ -358,6 +376,9 @@ impl BoardRuntime {
             cold_gif: self.state.cold_gif.clone(),
             comfy_gif: self.state.comfy_gif.clone(),
             hot_gif: self.state.hot_gif.clone(),
+            cold_use_folder: self.state.cold_use_folder,
+            comfy_use_folder: self.state.comfy_use_folder,
+            hot_use_folder: self.state.hot_use_folder,
             slide_sec: self.state.slide_sec,
             slide_shuffle: self.state.slide_shuffle,
             schedule_enabled: self.state.schedule_enabled,
@@ -381,6 +402,9 @@ struct DisplayUpdateRequest {
     cold_gif: Option<String>,
     comfy_gif: Option<String>,
     hot_gif: Option<String>,
+    cold_use_folder: Option<bool>,
+    comfy_use_folder: Option<bool>,
+    hot_use_folder: Option<bool>,
     slide_sec: Option<u16>,
     slide_shuffle: Option<bool>,
     schedule_enabled: Option<bool>,
@@ -484,6 +508,9 @@ struct DisplayUpdateRequestData {
     cold_gif: Option<String>,
     comfy_gif: Option<String>,
     hot_gif: Option<String>,
+    cold_use_folder: Option<bool>,
+    comfy_use_folder: Option<bool>,
+    hot_use_folder: Option<bool>,
     slide_sec: Option<u16>,
     slide_shuffle: Option<bool>,
     schedule_enabled: Option<bool>,
@@ -557,7 +584,29 @@ fn category_prefixes(folder: &str) -> (&'static str, &'static str) {
         "cold" => ("cold", "หนาว"),
         "comfy" => ("comfy", "สบาย"),
         "hot" => ("hot", "ร้อน"),
-        _ => ("gif", "คลัง"),
+        _ => ("gif", "GIF"),
+    }
+}
+
+fn friendly_default_display_name(sd_path: &str) -> String {
+    match sd_path.to_ascii_lowercase().as_str() {
+        "/cold.gif" => "GIF มาตรฐาน (หนาว)".to_string(),
+        "/comfy.gif" | "/normal.gif" => "GIF มาตรฐาน (สบาย)".to_string(),
+        "/hot.gif" => "GIF มาตรฐาน (ร้อน)".to_string(),
+        _ => sd_path.to_string(),
+    }
+}
+
+fn preview_cache_path(gifs_dir: &Path, sd_path: &str) -> Option<PathBuf> {
+    let clean = sanitize_gif_path(sd_path)?;
+    let basename = clean.rsplit('/').next().unwrap_or("");
+    if basename.is_empty() {
+        return None;
+    }
+    if folder_from_sd_path(&clean) == "root" {
+        Some(gifs_dir.join(format!("__root_{basename}")))
+    } else {
+        Some(gifs_dir.join(basename))
     }
 }
 
@@ -650,6 +699,12 @@ fn format_full_sync_commands(state: &DisplayState, pc_url: Option<&str>) -> Vec<
         "G:{}|{}|{}\n",
         state.cold_gif, state.comfy_gif, state.hot_gif
     ));
+    cmds.push(format!(
+        "F:{},{},{}\n",
+        u8::from(state.cold_use_folder),
+        u8::from(state.comfy_use_folder),
+        u8::from(state.hot_use_folder)
+    ));
     cmds.push(format!("TIME:{}\n", current_unix_epoch()));
     cmds
 }
@@ -665,6 +720,9 @@ fn push_config_to_esp_wifi(esp_ip: &str, state: &DisplayState, logger: &Logger) 
         cold_gif: &'a str,
         comfy_gif: &'a str,
         hot_gif: &'a str,
+        cold_use_folder: bool,
+        comfy_use_folder: bool,
+        hot_use_folder: bool,
         slide_sec: u16,
         slide_shuffle: bool,
         schedule_enabled: bool,
@@ -680,6 +738,9 @@ fn push_config_to_esp_wifi(esp_ip: &str, state: &DisplayState, logger: &Logger) 
         cold_gif: &state.cold_gif,
         comfy_gif: &state.comfy_gif,
         hot_gif: &state.hot_gif,
+        cold_use_folder: state.cold_use_folder,
+        comfy_use_folder: state.comfy_use_folder,
+        hot_use_folder: state.hot_use_folder,
         slide_sec: state.slide_sec,
         slide_shuffle: state.slide_shuffle,
         schedule_enabled: state.schedule_enabled,
@@ -809,6 +870,36 @@ fn apply_display_command(
                 lines.push(format!(
                     "G:{}|{}|{}\n",
                     runtime.state.cold_gif, runtime.state.comfy_gif, runtime.state.hot_gif
+                ));
+            }
+            let mut folder_mode_changed = false;
+            if let Some(cf) = req.cold_use_folder {
+                if cf != runtime.state.cold_use_folder {
+                    runtime.state.cold_use_folder = cf;
+                    persist_needed = true;
+                    folder_mode_changed = true;
+                }
+            }
+            if let Some(mf) = req.comfy_use_folder {
+                if mf != runtime.state.comfy_use_folder {
+                    runtime.state.comfy_use_folder = mf;
+                    persist_needed = true;
+                    folder_mode_changed = true;
+                }
+            }
+            if let Some(hf) = req.hot_use_folder {
+                if hf != runtime.state.hot_use_folder {
+                    runtime.state.hot_use_folder = hf;
+                    persist_needed = true;
+                    folder_mode_changed = true;
+                }
+            }
+            if folder_mode_changed {
+                lines.push(format!(
+                    "F:{},{},{}\n",
+                    u8::from(runtime.state.cold_use_folder),
+                    u8::from(runtime.state.comfy_use_folder),
+                    u8::from(runtime.state.hot_use_folder)
                 ));
             }
             if let Some(sec) = req.slide_sec {
@@ -1933,6 +2024,7 @@ fn delete_media_items(
         .iter()
         .take(100)
         .filter_map(|p| sanitize_gif_path(p))
+        .filter(|p| folder_from_sd_path(p) != "root")
         .collect();
     if clean_paths.is_empty() {
         return 0;
@@ -1948,8 +2040,8 @@ fn delete_media_items(
             let del_url = format!("http://{ip}/api/gif/delete?path={clean_path}");
             let _ = agent.post(&del_url).send_string("");
         }
-        if let Some(basename) = clean_path.rsplit('/').next() {
-            let _ = fs::remove_file(paths.gifs_dir.join(basename));
+        if let Some(cache_file) = preview_cache_path(&paths.gifs_dir, clean_path) {
+            let _ = fs::remove_file(cache_file);
         }
     }
 
@@ -2125,6 +2217,9 @@ fn web_server_worker(
                     && req.cold_gif.is_none()
                     && req.comfy_gif.is_none()
                     && req.hot_gif.is_none()
+                    && req.cold_use_folder.is_none()
+                    && req.comfy_use_folder.is_none()
+                    && req.hot_use_folder.is_none()
                     && req.slide_sec.is_none()
                     && req.slide_shuffle.is_none()
                     && req.schedule_enabled.is_none()
@@ -2144,6 +2239,9 @@ fn web_server_worker(
                     cold_gif: req.cold_gif,
                     comfy_gif: req.comfy_gif,
                     hot_gif: req.hot_gif,
+                    cold_use_folder: req.cold_use_folder,
+                    comfy_use_folder: req.comfy_use_folder,
+                    hot_use_folder: req.hot_use_folder,
                     slide_sec: req.slide_sec,
                     slide_shuffle: req.slide_shuffle,
                     schedule_enabled: req.schedule_enabled,
@@ -2360,8 +2458,9 @@ fn web_server_worker(
                 if sd_reachable {
                     for entry in sd_entries {
                         let meta = meta_list.iter().find(|m| m.sd_path == entry.path);
-                        let basename = entry.path.rsplit('/').next().unwrap_or("");
-                        let has_preview = !basename.is_empty() && paths.gifs_dir.join(basename).exists();
+                        let local_cached = preview_cache_path(&paths.gifs_dir, &entry.path)
+                            .map(|p| p.exists())
+                            .unwrap_or(false);
                         let (w, h) = meta.map(|m| (Some(m.width), Some(m.height))).unwrap_or((None, None));
                         let oversized = match (w, h) {
                             (Some(ww), Some(hh)) => ww > 168 || hh > 216,
@@ -2372,18 +2471,19 @@ fn web_server_worker(
                             folder: folder_from_sd_path(&entry.path),
                             display_name: meta
                                 .map(|m| m.display_name.clone())
-                                .unwrap_or_else(|| entry.path.clone()),
+                                .unwrap_or_else(|| friendly_default_display_name(&entry.path)),
                             width: w,
                             height: h,
                             size_bytes: entry.size,
-                            has_preview,
+                            has_preview: local_cached || sd_reachable,
                             oversized,
                         });
                     }
                 } else {
                     for m in &meta_list {
-                        let basename = m.sd_path.rsplit('/').next().unwrap_or("");
-                        let has_preview = !basename.is_empty() && paths.gifs_dir.join(basename).exists();
+                        let has_preview = preview_cache_path(&paths.gifs_dir, &m.sd_path)
+                            .map(|p| p.exists())
+                            .unwrap_or(false);
                         items.push(GifListItem {
                             sd_path: m.sd_path.clone(),
                             folder: folder_from_sd_path(&m.sd_path),
@@ -2407,6 +2507,95 @@ fn web_server_worker(
                 ));
             },
             (&Method::Get, "/api/gifs/preview") => {
+                if let Some(raw_path) = find_query_param(&full_url, "path") {
+                    let Some(clean_path) = sanitize_gif_path(&raw_path) else {
+                        let _ = request.respond(Response::from_string("Invalid path").with_status_code(StatusCode(400)));
+                        continue;
+                    };
+                    let Some(cache_path) = preview_cache_path(&paths.gifs_dir, &clean_path) else {
+                        let _ = request.respond(Response::from_string("Invalid path").with_status_code(StatusCode(400)));
+                        continue;
+                    };
+                    let lower = clean_path.to_ascii_lowercase();
+                    let content_type: &[u8] = if lower.ends_with(".gif") {
+                        b"image/gif"
+                    } else {
+                        b"image/jpeg"
+                    };
+                    if let Ok(bytes) = fs::read(&cache_path) {
+                        let resp = Response::from_data(bytes)
+                            .with_status_code(StatusCode(200))
+                            .with_header(make_header(b"Content-Type", content_type))
+                            .with_header(make_header(b"Cache-Control", b"max-age=3600"));
+                        let _ = request.respond(resp);
+                        continue;
+                    }
+
+                    let (esp_ip, root_has_meta) = match board.lock() {
+                        Ok(rt) => (
+                            rt.state.esp_ip.clone(),
+                            rt.gifs.iter().any(|m| m.sd_path == clean_path),
+                        ),
+                        Err(_) => (None, false),
+                    };
+
+                    let mut fetched: Option<Vec<u8>> = None;
+                    if let Some(ref ip) = esp_ip {
+                        let url = format!("http://{ip}/api/gif/file?path={clean_path}");
+                        let agent = ureq::AgentBuilder::new()
+                            .timeout(StdDuration::from_millis(3500))
+                            .build();
+                        if let Ok(resp) = agent.get(&url).call() {
+                            let mut buf = Vec::new();
+                            if resp
+                                .into_reader()
+                                .take((MAX_GIF_UPLOAD_BYTES + 1) as u64)
+                                .read_to_end(&mut buf)
+                                .is_ok()
+                                && buf.len() <= MAX_GIF_UPLOAD_BYTES
+                            {
+                                let valid_gif = buf.len() >= 6
+                                    && (&buf[0..6] == b"GIF87a" || &buf[0..6] == b"GIF89a");
+                                let valid_jpg = buf.len() >= 3
+                                    && buf[0] == 0xFF
+                                    && buf[1] == 0xD8
+                                    && buf[2] == 0xFF;
+                                if valid_gif || valid_jpg {
+                                    let _ = fs::create_dir_all(&paths.gifs_dir);
+                                    let _ = fs::write(&cache_path, &buf);
+                                    fetched = Some(buf);
+                                }
+                            }
+                        }
+                    }
+
+                    if let Some(bytes) = fetched {
+                        let resp = Response::from_data(bytes)
+                            .with_status_code(StatusCode(200))
+                            .with_header(make_header(b"Content-Type", content_type))
+                            .with_header(make_header(b"Cache-Control", b"max-age=3600"));
+                        let _ = request.respond(resp);
+                        continue;
+                    }
+
+                    if folder_from_sd_path(&clean_path) == "root" && !root_has_meta {
+                        if let Some(basename) = clean_path.rsplit('/').next() {
+                            let fallback_path = paths.gifs_dir.join(basename);
+                            if let Ok(bytes) = fs::read(&fallback_path) {
+                                let resp = Response::from_data(bytes)
+                                    .with_status_code(StatusCode(200))
+                                    .with_header(make_header(b"Content-Type", content_type))
+                                    .with_header(make_header(b"Cache-Control", b"max-age=3600"));
+                                let _ = request.respond(resp);
+                                continue;
+                            }
+                        }
+                    }
+
+                    let _ = request.respond(Response::from_string("Not Found").with_status_code(StatusCode(404)));
+                    continue;
+                }
+
                 let Some(name) = find_query_param(&full_url, "name") else {
                     let _ = request.respond(Response::from_string("Missing name").with_status_code(StatusCode(400)));
                     continue;
@@ -3252,5 +3441,102 @@ mod tests {
         assert!(csv_all.contains("2026-12-08 08:00:00,29.00,70.00"));
 
         let _ = fs::remove_file(&db_path);
+    }
+
+    #[test]
+    fn test_mood_folder_mode_and_root_gif_protection() {
+        let mut cfg_path = std::env::temp_dir();
+        cfg_path.push(format!("dht22_folder_mode_test_{}.json", std::process::id()));
+        let mut gifs_dir = std::env::temp_dir();
+        gifs_dir.push(format!("dht22_gifs_dir_test_{}", std::process::id()));
+        let _ = fs::remove_file(&cfg_path);
+        let _ = fs::create_dir_all(&gifs_dir);
+
+        // Legacy config without *_use_folder must default all moods to true
+        fs::write(&cfg_path, r#"{"brightness": 75, "comfy_gif": "/comfy.gif"}"#).unwrap();
+        let loaded_legacy = load_board_config(&cfg_path);
+        assert!(loaded_legacy.cold_use_folder);
+        assert!(loaded_legacy.comfy_use_folder);
+        assert!(loaded_legacy.hot_use_folder);
+
+        let mut runtime = BoardRuntime::from_config(loaded_legacy);
+        let logger = Logger::new(std::env::temp_dir().join("dht22_unused.log"));
+
+        let cmd_single = DisplayCommand::UpdateBoard(DisplayUpdateRequestData {
+            mode: None,
+            brightness: None,
+            cold_max: None,
+            hot_min: None,
+            cold_gif: None,
+            comfy_gif: Some("/comfy.gif".to_string()),
+            hot_gif: None,
+            cold_use_folder: None,
+            comfy_use_folder: Some(false),
+            hot_use_folder: None,
+            slide_sec: None,
+            slide_shuffle: None,
+            schedule_enabled: None,
+            sleep_min: None,
+            wake_min: None,
+        });
+        let (lines, _) = apply_display_command(&mut runtime, cmd_single, &cfg_path, &logger);
+        assert!(!runtime.state.comfy_use_folder);
+        assert!(lines.contains(&"F:1,0,1\n".to_string()));
+
+        let reloaded = load_board_config(&cfg_path);
+        assert!(!reloaded.comfy_use_folder);
+        assert!(reloaded.cold_use_folder);
+
+        // Switching back to folder mode persists and emits F:1,1,1
+        let cmd_folder = DisplayCommand::UpdateBoard(DisplayUpdateRequestData {
+            mode: None,
+            brightness: None,
+            cold_max: None,
+            hot_min: None,
+            cold_gif: None,
+            comfy_gif: None,
+            hot_gif: None,
+            cold_use_folder: None,
+            comfy_use_folder: Some(true),
+            hot_use_folder: None,
+            slide_sec: None,
+            slide_shuffle: None,
+            schedule_enabled: None,
+            sleep_min: None,
+            wake_min: None,
+        });
+        let (lines_back, _) = apply_display_command(&mut runtime, cmd_folder, &cfg_path, &logger);
+        assert!(runtime.state.comfy_use_folder);
+        assert!(lines_back.contains(&"F:1,1,1\n".to_string()));
+
+        assert_eq!(friendly_default_display_name("/cold.gif"), "GIF มาตรฐาน (หนาว)");
+        assert_eq!(friendly_default_display_name("/comfy.gif"), "GIF มาตรฐาน (สบาย)");
+        assert_eq!(friendly_default_display_name("/hot.gif"), "GIF มาตรฐาน (ร้อน)");
+        assert_eq!(
+            preview_cache_path(&gifs_dir, "/cold.gif"),
+            Some(gifs_dir.join("__root_cold.gif"))
+        );
+        assert_eq!(
+            preview_cache_path(&gifs_dir, "/gifs/gif_01.gif"),
+            Some(gifs_dir.join("gif_01.gif"))
+        );
+
+        let board = Arc::new(Mutex::new(runtime));
+        let paths = AppPaths {
+            db: cfg_path.clone(),
+            icon: cfg_path.clone(),
+            log: std::env::temp_dir().join("dht22_unused.log"),
+            index_html: cfg_path.clone(),
+            display_config: cfg_path.clone(),
+            gifs_dir: gifs_dir.clone(),
+        };
+        let (tx, _rx) = mpsc::channel();
+        assert_eq!(
+            delete_media_items(&board, &paths, &tx, &logger, &["/comfy.gif".to_string()]),
+            0
+        );
+
+        let _ = fs::remove_dir_all(&gifs_dir);
+        let _ = fs::remove_file(&cfg_path);
     }
 }

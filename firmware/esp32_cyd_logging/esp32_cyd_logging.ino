@@ -106,6 +106,9 @@ float tempHotMin  = 33.0f;
 char gifPathCold[64]  = "/cold.gif";
 char gifPathComfy[64] = "/comfy.gif";
 char gifPathHot[64]   = "/hot.gif";
+bool coldUseFolder    = true;
+bool comfyUseFolder   = true;
+bool hotUseFolder     = true;
 char pcUrl[96]        = DEFAULT_PC_URL;
 uint16_t slideIntervalSec = 8;
 bool slideShuffle = false;
@@ -506,6 +509,14 @@ const char* moodFolderPath(TempMood mood) {
   }
 }
 
+bool useFolderForMood(TempMood mood) {
+  switch (mood) {
+    case TempMood::COLD: return coldUseFolder;
+    case TempMood::HOT:  return hotUseFolder;
+    default:             return comfyUseFolder;
+  }
+}
+
 void loadMoodPlaylist(TempMood mood) {
   moodPlaylistCount = 0;
   moodPlaylistIdx = 0;
@@ -632,6 +643,8 @@ void openGifForMood(TempMood mood) {
     gifOpen = false;
   }
   activeMediaIsJpg = false;
+  moodPlaylistCount = 0;
+  moodPlaylistIdx = 0;
   activeMood = mood;
 
   if (displayMode != DisplayMode::ON) {
@@ -643,14 +656,16 @@ void openGifForMood(TempMood mood) {
     return;
   }
 
-  loadMoodPlaylist(mood);
-  if (moodPlaylistCount > 0) {
-    moodPlaylistIdx = (slideShuffle && moodPlaylistCount > 1)
-                        ? static_cast<uint8_t>(esp_random() % moodPlaylistCount)
-                        : 0;
-    lastSlideSwitchMs = millis();
-    playMediaFile(moodPlaylist[moodPlaylistIdx], mood);
-    return;
+  if (useFolderForMood(mood)) {
+    loadMoodPlaylist(mood);
+    if (moodPlaylistCount > 0) {
+      moodPlaylistIdx = (slideShuffle && moodPlaylistCount > 1)
+                          ? static_cast<uint8_t>(esp_random() % moodPlaylistCount)
+                          : 0;
+      lastSlideSwitchMs = millis();
+      playMediaFile(moodPlaylist[moodPlaylistIdx], mood);
+      return;
+    }
   }
 
   const char* path = getGifPathForMood(mood);
@@ -895,29 +910,55 @@ void applyThresholds(float coldMax, float hotMin) {
   }
 }
 
-void applyGifSlots(const char* coldP, const char* comfyP, const char* hotP) {
+void applyMediaSelections(
+  const char* coldP, const char* comfyP, const char* hotP,
+  bool hasColdFld, bool coldFld,
+  bool hasComfyFld, bool comfyFld,
+  bool hasHotFld, bool hotFld
+) {
   bool reloadActive = false;
+  TempMood effMood = (activeMood == TempMood::NONE ? TempMood::COMFY : activeMood);
   char clean[64];
 
   if (coldP && sanitizeGifPath(coldP, clean, sizeof(clean)) && strcmp(clean, gifPathCold) != 0) {
     snprintf(gifPathCold, sizeof(gifPathCold), "%s", clean);
     prefs.putString("cold_gif", gifPathCold);
-    if (activeMood == TempMood::COLD) reloadActive = true;
+    if (effMood == TempMood::COLD) reloadActive = true;
   }
   if (comfyP && sanitizeGifPath(comfyP, clean, sizeof(clean)) && strcmp(clean, gifPathComfy) != 0) {
     snprintf(gifPathComfy, sizeof(gifPathComfy), "%s", clean);
     prefs.putString("comfy_gif", gifPathComfy);
-    if (activeMood == TempMood::COMFY) reloadActive = true;
+    if (effMood == TempMood::COMFY) reloadActive = true;
   }
   if (hotP && sanitizeGifPath(hotP, clean, sizeof(clean)) && strcmp(clean, gifPathHot) != 0) {
     snprintf(gifPathHot, sizeof(gifPathHot), "%s", clean);
     prefs.putString("hot_gif", gifPathHot);
-    if (activeMood == TempMood::HOT) reloadActive = true;
+    if (effMood == TempMood::HOT) reloadActive = true;
+  }
+
+  if (hasColdFld && coldFld != coldUseFolder) {
+    coldUseFolder = coldFld;
+    prefs.putBool("cold_fld", coldUseFolder);
+    if (effMood == TempMood::COLD) reloadActive = true;
+  }
+  if (hasComfyFld && comfyFld != comfyUseFolder) {
+    comfyUseFolder = comfyFld;
+    prefs.putBool("comfy_fld", comfyUseFolder);
+    if (effMood == TempMood::COMFY) reloadActive = true;
+  }
+  if (hasHotFld && hotFld != hotUseFolder) {
+    hotUseFolder = hotFld;
+    prefs.putBool("hot_fld", hotUseFolder);
+    if (effMood == TempMood::HOT) reloadActive = true;
   }
 
   if (reloadActive) {
-    openGifForMood(activeMood);
+    openGifForMood(effMood);
   }
+}
+
+void applyGifSlots(const char* coldP, const char* comfyP, const char* hotP) {
+  applyMediaSelections(coldP, comfyP, hotP, false, false, false, false, false, false);
 }
 
 // ============================================================
@@ -1178,8 +1219,21 @@ void applyConfigJson(const String& body, bool allowModeChange = true) {
   bool hasCold = extractJsonString(body, "cold_gif", coldBuf, sizeof(coldBuf));
   bool hasComfy = extractJsonString(body, "comfy_gif", comfyBuf, sizeof(comfyBuf));
   bool hasHot = extractJsonString(body, "hot_gif", hotBuf, sizeof(hotBuf));
-  if (hasCold || hasComfy || hasHot) {
-    applyGifSlots(hasCold ? coldBuf : nullptr, hasComfy ? comfyBuf : nullptr, hasHot ? hotBuf : nullptr);
+  bool coldFld = coldUseFolder;
+  bool comfyFld = comfyUseFolder;
+  bool hotFld = hotUseFolder;
+  bool hasColdFld = extractJsonBool(body, "cold_use_folder", &coldFld);
+  bool hasComfyFld = extractJsonBool(body, "comfy_use_folder", &comfyFld);
+  bool hasHotFld = extractJsonBool(body, "hot_use_folder", &hotFld);
+  if (hasCold || hasComfy || hasHot || hasColdFld || hasComfyFld || hasHotFld) {
+    applyMediaSelections(
+      hasCold ? coldBuf : nullptr,
+      hasComfy ? comfyBuf : nullptr,
+      hasHot ? hotBuf : nullptr,
+      hasColdFld, coldFld,
+      hasComfyFld, comfyFld,
+      hasHotFld, hotFld
+    );
   }
 
   uint16_t newSec = slideIntervalSec;
@@ -1234,7 +1288,7 @@ void applyConfigJson(const String& body, bool allowModeChange = true) {
 String buildStatusJson() {
   String ipStr = (WiFi.status() == WL_CONNECTED) ? WiFi.localIP().toString() : "";
   long rssi = (WiFi.status() == WL_CONNECTED) ? WiFi.RSSI() : 0;
-  char buf[1024];
+  char buf[1152];
   char tBuf[16], hBuf[16];
   char minTBuf[16], maxTBuf[16], minHBuf[16], maxHBuf[16];
   if (hasValidReading && !sensorError && !isnan(currentT)) snprintf(tBuf, sizeof(tBuf), "%.1f", currentT);
@@ -1254,12 +1308,14 @@ String buildStatusJson() {
   snprintf(buf, sizeof(buf),
     "{\"ip\":\"%s\",\"rssi\":%ld,\"sd_ready\":%s,\"mode\":\"%s\",\"brightness\":%u,"
     "\"cold_max\":%.1f,\"hot_min\":%.1f,\"cold_gif\":\"%s\",\"comfy_gif\":\"%s\",\"hot_gif\":\"%s\","
+    "\"cold_use_folder\":%s,\"comfy_use_folder\":%s,\"hot_use_folder\":%s,"
     "\"active_mood\":\"%s\",\"temp\":%s,\"hum\":%s,\"min_t\":%s,\"max_t\":%s,\"min_h\":%s,\"max_h\":%s,"
     "\"pc_connected\":%s,\"sensor_error\":%s,\"has_valid_reading\":%s,"
     "\"clock_valid\":%s,\"pending_offline\":%lu,"
     "\"slide_sec\":%u,\"slide_shuffle\":%s,\"schedule_enabled\":%s,\"sleep_min\":%u,\"wake_min\":%u}",
     ipStr.c_str(), rssi, sdReady ? "true" : "false", modeToStr(displayMode), brightnessPct,
     tempColdMax, tempHotMin, gifPathCold, gifPathComfy, gifPathHot,
+    coldUseFolder ? "true" : "false", comfyUseFolder ? "true" : "false", hotUseFolder ? "true" : "false",
     moodToStr(activeMood), tBuf, hBuf, minTBuf, maxTBuf, minHBuf, maxHBuf,
     isPcConnected() ? "true" : "false", sensorError ? "true" : "false", hasValidReading ? "true" : "false",
     isClockValid() ? "true" : "false",
@@ -1354,6 +1410,31 @@ void setupHttpServer() {
     server.send(200, "application/json", buildStatusJson());
   });
 
+  server.on("/api/gif/file", HTTP_GET, []() {
+    if (!sdReady || uploadActive) {
+      server.send(503, "text/plain", "SD busy");
+      return;
+    }
+    String p = server.arg("path");
+    char clean[64];
+    if (!sanitizeMediaPath(p.c_str(), clean, sizeof(clean))) {
+      server.send(400, "text/plain", "Invalid path");
+      return;
+    }
+    bool gifWasOpen = pauseGifForSd();
+    File f = SD.open(clean, FILE_READ);
+    if (!f || f.isDirectory()) {
+      if (f) f.close();
+      resumeGifAfterSd(gifWasOpen);
+      server.send(404, "text/plain", "Not found");
+      return;
+    }
+    const char* ct = isJpgExt(clean) ? "image/jpeg" : "image/gif";
+    server.streamFile(f, ct);
+    f.close();
+    resumeGifAfterSd(gifWasOpen);
+  });
+
   server.on("/api/gif/delete", HTTP_POST, []() {
     if (!sdReady) {
       server.send(503, "application/json", "{\"error\":\"SD card not ready\"}");
@@ -1365,12 +1446,17 @@ void setupHttpServer() {
       server.send(400, "application/json", "{\"error\":\"Invalid media path\"}");
       return;
     }
-    const char* activeDir = moodFolderPath(activeMood == TempMood::NONE ? TempMood::COMFY : activeMood);
+    if (strchr(clean + 1, '/') == nullptr) {
+      server.send(403, "application/json", "{\"error\":\"System default GIF is protected\"}");
+      return;
+    }
+    TempMood effMood = (activeMood == TempMood::NONE ? TempMood::COMFY : activeMood);
+    const char* activeDir = moodFolderPath(effMood);
     bool inActiveFolder = strncmp(clean, activeDir, strlen(activeDir)) == 0 && clean[strlen(activeDir)] == '/';
-    bool wasActive = inActiveFolder ||
-                     (activeMood == TempMood::COLD && strcmp(clean, gifPathCold) == 0) ||
-                     (activeMood == TempMood::COMFY && strcmp(clean, gifPathComfy) == 0) ||
-                     (activeMood == TempMood::HOT && strcmp(clean, gifPathHot) == 0);
+    bool wasActive = (useFolderForMood(effMood) && inActiveFolder) ||
+                     (effMood == TempMood::COLD && strcmp(clean, gifPathCold) == 0) ||
+                     (effMood == TempMood::COMFY && strcmp(clean, gifPathComfy) == 0) ||
+                     (effMood == TempMood::HOT && strcmp(clean, gifPathHot) == 0);
     if (wasActive && gifOpen) {
       gif.close();
       gifOpen = false;
@@ -1378,7 +1464,7 @@ void setupHttpServer() {
     bool ok = SD.remove(clean);
     scanSdGifFiles();
     if (wasActive) {
-      openGifForMood(activeMood == TempMood::NONE ? TempMood::COMFY : activeMood);
+      openGifForMood(effMood);
     }
     server.send(ok ? 200 : 404, "application/json", ok ? "{\"ok\":true}" : "{\"error\":\"Delete failed\"}");
   });
@@ -1685,6 +1771,11 @@ void handleSerialCommand(const char* cmd) {
       float hot = atof(comma + 1);
       applyThresholds(cold, hot);
     }
+  } else if (strncmp(cmd, "F:", 2) == 0) {
+    int c = 1, m = 1, h = 1;
+    if (sscanf(cmd + 2, "%d,%d,%d", &c, &m, &h) == 3) {
+      applyMediaSelections(nullptr, nullptr, nullptr, true, c != 0, true, m != 0, true, h != 0);
+    }
   } else if (strncmp(cmd, "G:", 2) == 0) {
     char copy[200];
     snprintf(copy, sizeof(copy), "%s", cmd + 2);
@@ -1822,6 +1913,9 @@ void setup() {
   String sCold  = prefs.getString("cold_gif", "/cold.gif");
   String sComfy = prefs.getString("comfy_gif", "/comfy.gif");
   String sHot   = prefs.getString("hot_gif", "/hot.gif");
+  coldUseFolder  = prefs.getBool("cold_fld", true);
+  comfyUseFolder = prefs.getBool("comfy_fld", true);
+  hotUseFolder   = prefs.getBool("hot_fld", true);
   String sPc    = prefs.getString("pc_url", DEFAULT_PC_URL);
   snprintf(gifPathCold, sizeof(gifPathCold), "%s", sCold.c_str());
   snprintf(gifPathComfy, sizeof(gifPathComfy), "%s", sComfy.c_str());
