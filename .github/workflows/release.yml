@@ -1,0 +1,95 @@
+name: Build and Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v1.0.0)"
+        required: true
+        default: "v1.0.0"
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x android_app/gradlew
+
+      - name: Build Android APK
+        working-directory: android_app
+        run: ./gradlew assembleDebug
+
+      - name: Prepare APK artifact
+        run: cp android_app/app/build/outputs/apk/debug/app-debug.apk CYD-Temp-Monitor.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: CYD-Temp-Monitor.apk
+
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build dht22-logger (release)
+        run: cargo build --release --manifest-path dht22-logger/Cargo.toml
+
+      - name: Package Windows release zip
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item dht22-logger/target/release/DHT22.exe dist/
+          Copy-Item -Recurse dht22-logger/templates dist/templates
+          Copy-Item dht22-logger/icons8.ico dist/
+          Compress-Archive -Path dist/* -DestinationPath DHT22-Windows.zip -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-logger
+          path: DHT22-Windows.zip
+
+  release:
+    needs: [build-android, build-windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+
+      - name: Determine release tag
+        id: tag
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "name=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "name=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.tag.outputs.name }}
+          name: "Release ${{ steps.tag.outputs.name }}"
+          generate_release_notes: true
+          files: |
+            CYD-Temp-Monitor.apk
+            DHT22-Windows.zip

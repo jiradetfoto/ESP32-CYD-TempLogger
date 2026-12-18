@@ -21,6 +21,14 @@ An integrated local IoT temperature & humidity monitoring system built around th
 
 ---
 
+## 📥 Downloads (ดาวน์โหลดสำหรับใช้งาน)
+
+- **Android App (`CYD-Temp-Monitor.apk`) & Windows PC Logger (`DHT22-Windows.zip`)**:
+  Download the latest pre-built files from [**GitHub Releases**](../../releases/latest).
+  - *บน Android: ดาวน์โหลดไฟล์ `CYD-Temp-Monitor.apk` แล้วกดเปิดเพื่อติดตั้ง (อนุญาต Install unknown apps หากระบบถาม)*
+
+---
+
 ## 📁 Repository Structure (โครงสร้างโฟลเดอร์)
 
 ```text
